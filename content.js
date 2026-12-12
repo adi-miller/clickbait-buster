@@ -36,6 +36,15 @@
     .fb { display: none; align-items: center; gap: 6px; padding: 0 14px 8px; color: #8a8f98; font-size: 12px; }
     .fb button { cursor: pointer; border: 1px solid #e1e4e8; background: #fff; border-radius: 999px; padding: 1px 8px; font-size: 14px; }
     .fb button:hover { background: #fff0f1; border-color: #e8353f; }
+    .consent { display: none; position: absolute; inset: 0; background: #fff; flex-direction: column; gap: 8px; padding: 18px; z-index: 5; }
+    .consent.show { display: flex; }
+    .consent p { margin: 0; color: #555; font-size: 13px; }
+    .consent .note { font-size: 12px; color: #8a8f98; }
+    .consent label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+    .consent label input { flex: none; width: 16px; height: 16px; padding: 0; box-shadow: none; }
+    .cbtns { display: flex; gap: 8px; margin-top: 6px; }
+    .cbtns button { cursor: pointer; padding: 8px 14px; border-radius: 999px; border: 1px solid #d0d5db; background: #fff; font: inherit; }
+    .cbtns button.go { padding: 8px 16px; border: 0; background: #d3202a; color: #fff; }
     .pill { cursor: pointer; border: 1px solid #f1c4c7; color: #b3141d; background: #fff6f6; border-radius: 999px; padding: 4px 12px; font: 13px system-ui, "Segoe UI", Arial, sans-serif; transition: background .12s; }
     .pill:hover { background: #fde0e2; }
     .row { display: flex; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid #eee; }
@@ -57,6 +66,16 @@
       <div class="pills"></div>
       <div class="fb"><span>עזר?</span><button class="up" title="עזר">👍</button><button class="down" title="לא עזר">👎</button></div>
       <div class="row"><input placeholder="שאל שאלה על הכתבה..."><button class="go">שלח</button></div>
+      <div class="consent">
+        <b class="ct"></b>
+        <p>המשוב ייפתח כ-Issue ב-GitHub מהחשבון שלך. בחר מה לשתף:</p>
+        <label><input type="checkbox" name="provider" checked> ספק ה-LLM</label>
+        <label><input type="checkbox" name="model" checked> המודל</label>
+        <label><input type="checkbox" name="link" checked> קישור לכתבה</label>
+        <label><input type="checkbox" name="response" checked> תשובת המודל</label>
+        <p class="note">ה-Issue יהיה גלוי למי שיש לו גישה למאגר. תוכל לערוך אותו לפני השליחה.</p>
+        <div class="cbtns"><button class="go ok">המשך ל-GitHub</button><button class="cancel">ביטול</button></div>
+      </div>
     </div>`;
   document.documentElement.appendChild(host);
 
@@ -66,29 +85,42 @@
   const msgsEl = root.querySelector(".msgs");
   const pillsEl = root.querySelector(".pills");
   const fbEl = root.querySelector(".fb");
+  const consentEl = root.querySelector(".consent");
 
   // Opens a pre-filled GitHub issue; GitHub shows its own sign-in page if the user isn't signed in.
   const FEEDBACK_REPO = "adi-miller/clickbait-buster";
-  async function sendFeedback(good) {
+  async function sendFeedback(good, opts) {
     if (!current) return;
+    const c = convs.get(current.url);
+    const last = c && [...c.messages].reverse().find((m) => m.role === "assistant" && !m.err);
     const { model = "", provider = "" } = await chrome.storage.local.get(["model", "provider"]);
-    const body = [
-      `**Rating:** ${good ? "👍 helpful" : "👎 not helpful"}`,
-      `**Article:** ${current.url}`,
-      `**Headline:** ${current.title || ""}`,
-      `**Model:** ${provider} / ${model}`,
-      "",
-      "**What happened?** (optional)",
-      ""
-    ].join("\n");
+    const lines = [`**Rating:** ${good ? "👍 helpful" : "👎 not helpful"}`];
+    if (opts.link) lines.push(`**Article:** ${current.url}`);
+    if (opts.provider) lines.push(`**Provider:** ${provider}`);
+    if (opts.model) lines.push(`**Model:** ${model}`);
+    if (opts.response && last) lines.push("", "**Model response:**", "", "> " + last.content.slice(0, 3000).replace(/\n/g, "\n> "));
+    lines.push("", "**What happened?** (optional)", "");
     const u = new URL(`https://github.com/${FEEDBACK_REPO}/issues/new`);
     u.searchParams.set("title", good ? "👍 Feedback" : "👎 Feedback");
-    u.searchParams.set("body", body);
+    u.searchParams.set("body", lines.join("\n"));
     u.searchParams.set("labels", good ? "thumbs-up" : "thumbs-down");
     window.open(u.toString(), "_blank", "noopener");
   }
-  fbEl.querySelector(".up").onclick = () => sendFeedback(true);
-  fbEl.querySelector(".down").onclick = () => sendFeedback(false);
+
+  let pendingGood = true;
+  function askConsent(good) {
+    pendingGood = good;
+    consentEl.querySelector(".ct").textContent = good ? "👍 לשלוח משוב?" : "👎 לשלוח משוב?";
+    consentEl.classList.add("show");
+  }
+  consentEl.querySelector(".cancel").onclick = () => consentEl.classList.remove("show");
+  consentEl.querySelector(".ok").onclick = () => {
+    const v = (k) => consentEl.querySelector(`[name=${k}]`).checked;
+    consentEl.classList.remove("show");
+    sendFeedback(pendingGood, { provider: v("provider"), model: v("model"), link: v("link"), response: v("response") });
+  };
+  fbEl.querySelector(".up").onclick = () => askConsent(true);
+  fbEl.querySelector(".down").onclick = () => askConsent(false);
 
   function renderPills(c) {
     const hasAnswer = c.messages.some((m) => m.role === "assistant" && !m.err);
@@ -252,6 +284,7 @@
 
   function openPanel() {
     if (!current) return;
+    consentEl.classList.remove("show");
     const c = conv(current.url, current.title);
     titleEl.textContent = c.title;
     renderMsgs(c);
