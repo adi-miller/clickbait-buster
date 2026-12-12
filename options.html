@@ -29,12 +29,13 @@
     <h2>Provider</h2>
     <label>Provider
       <select id="provider">
+        <option value="openrouter">OpenRouter (one key, many models)</option>
         <option value="azure">Azure OpenAI</option>
         <option value="openai">OpenAI</option>
         <option value="anthropic">Anthropic (Claude)</option>
         <option value="custom">Custom OpenAI-compatible (Ollama, OpenRouter, ...)</option>
       </select>
-      <div class="hint" id="providerHint"></div>
+      <div class="hint"><span id="providerHint"></span> <a id="keyLink" target="_blank" rel="noreferrer"></a></div>
     </label>
     <label>Base URL <span class="muted" style="font-weight:400">(leave empty for the default)</span>
       <input id="baseUrl" placeholder="https://...">

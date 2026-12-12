@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Clickbait Buster",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Ask questions about news articles and get quick, no-bait summaries, using your own LLM provider.",
   "permissions": ["storage"],
   "host_permissions": [
@@ -11,7 +11,8 @@
     "https://*.ynetnews.com/*",
     "https://ynetnews.com/*",
     "https://api.openai.com/*",
-    "https://api.anthropic.com/*"
+    "https://api.anthropic.com/*",
+    "https://openrouter.ai/*"
   ],
   "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
   "background": { "service_worker": "background.js" },

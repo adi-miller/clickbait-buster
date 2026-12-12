@@ -5,12 +5,24 @@ const status = (t, kind = "") => {
 };
 
 const HINTS = {
+ openrouter: "Sign in with Google or GitHub, add credits, create a key. Model ids look like anthropic/claude-sonnet-4.",
   azure: "Base URL: https://RESOURCE.openai.azure.com/openai/v1. Model = your deployment name.",
   openai: "Uses https://api.openai.com/v1 unless you set a Base URL.",
   anthropic: "Uses https://api.anthropic.com/v1 unless you set a Base URL.",
   custom: "Any OpenAI-compatible endpoint. Base URL is required; the key may be empty (e.g. Ollama)."
 };
-const showHint = () => ($("providerHint").textContent = HINTS[$("provider").value] || "");
+const LINKS = {
+ openrouter: ["Get a key", "https://openrouter.ai/keys"],
+  openai: ["Get a key", "https://platform.openai.com/api-keys"],
+  anthropic: ["Get a key", "https://console.anthropic.com/settings/keys"]
+};
+const showHint = () => {
+  const p = $("provider").value;
+  $("providerHint").textContent = HINTS[p] || "";
+  const l = LINKS[p];
+  $("keyLink").textContent = l ? l[0] + " ↗" : "";
+  if (l) $("keyLink").href = l[1]; else $("keyLink").removeAttribute("href");
+};
 $("provider").onchange = showHint;
 
 function fillModels(list) {

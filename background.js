@@ -2,7 +2,8 @@ const PRESETS = {
   openai: { baseUrl: "https://api.openai.com/v1", style: "openai" },
   custom: { baseUrl: "", style: "openai" },
   anthropic: { baseUrl: "https://api.anthropic.com/v1", style: "anthropic" },
-  azure: { baseUrl: "", style: "openai" }
+  azure: { baseUrl: "", style: "openai" },
+  openrouter: { baseUrl: "https://openrouter.ai/api/v1", style: "openai" }
 };
 
 async function getConfig() {
@@ -38,6 +39,10 @@ async function listModels(c) {
     const root = c.baseUrl.replace(/\/openai\/v1$/, "");
     const j = await checkOk(await fetch(`${root}/openai/deployments?api-version=2023-03-15-preview`, { headers: headers(c) }));
     return j.data.map((d) => d.id).sort();
+  }
+  if (c.provider === "github") {
+    const j = await checkOk(await fetch("https://models.github.ai/catalog/models", { headers: headers(c) }));
+    return (Array.isArray(j) ? j : j.data || []).map((m) => m.id).sort();
   }
   const j = await checkOk(await fetch(`${c.baseUrl}/models`, { headers: headers(c) }));
   return (j.data || j.models || []).map((m) => m.id || m.name).sort();
@@ -142,7 +147,7 @@ chrome.runtime.onConnect.addListener((port) => {
   });
 });
 // Hostnames of supported news sites = manifest host_permissions minus the LLM API hosts.
-const API_HOSTS = ["api.openai.com", "api.anthropic.com"];
+const API_HOSTS = ["api.openai.com", "api.anthropic.com", "openrouter.ai"];
 function isNewsHost(u) {
   if (u.protocol !== "https:") return false;
   return chrome.runtime.getManifest().host_permissions.some((pat) => {

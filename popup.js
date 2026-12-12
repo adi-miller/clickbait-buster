@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const NAMES = { azure: "Azure OpenAI", openai: "OpenAI", anthropic: "Anthropic", custom: "Custom" };
+const NAMES = { openrouter: "OpenRouter", azure: "Azure OpenAI", openai: "OpenAI", anthropic: "Anthropic", custom: "Custom" };
 
 async function render() {
   const c = await chrome.storage.local.get({ provider: "openai", apiKey: "", model: "", models: [] });

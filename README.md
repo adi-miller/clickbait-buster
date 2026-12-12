@@ -51,6 +51,8 @@ Click the extension icon (or **Details → Extension options**) to open the sett
 |---|---|---|
 | OpenAI | `https://api.openai.com/v1` (preset) | Model = model name, e.g. `gpt-4o-mini` |
 | Anthropic | `https://api.anthropic.com/v1` (preset) | Claude models |
+| GitHub Models | `https://models.github.ai/inference` (preset) | Free tier. Use a fine-grained token with **Models: read**. Model ids like `openai/gpt-4.1` |
+| OpenRouter | `https://openrouter.ai/api/v1` (preset) | One key for many models, e.g. `anthropic/claude-sonnet-4` |
 | Azure OpenAI | `https://<resource>.cognitiveservices.azure.com/openai/v1` | Auth uses the `api-key` header. Model = your **deployment name** |
 | Custom | any OpenAI-compatible `/v1` endpoint | Must support streaming chat completions |
 
