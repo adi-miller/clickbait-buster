@@ -181,10 +181,17 @@ chrome.runtime.onMessage.addListener((msg, _sender, send) => {
     if (msg.type === "fetchHtml") {
       const u = new URL(msg.url);
       if (!isNewsHost(u)) throw new Error("Blocked host");
-      const res = await fetch(u.href, { credentials: "omit" });
+      // Send the user's own session so subscribers get the full text of paywalled articles.
+      const res = await fetch(u.href, { credentials: "include" });
       if (!res.ok) throw new Error(`Article fetch failed (${res.status})`);
       const html = await res.text();
       return { ok: true, html: (await storycardsHtml(html)) || html };
+    }
+    if (msg.type === "feedbackTitle") {
+      const t = await chat(c,
+        "Write a short descriptive GitHub issue title (max 70 characters, English, no quotes, no trailing period) summarizing this user feedback about a browser extension that summarizes news articles. Output only the title.",
+        [{ role: "user", content: String(msg.text).slice(0, 1500) }]);
+      return { ok: true, title: t.split("\n")[0].replace(/^["'\s]+|["'\s]+$/g, "").slice(0, 80) };
     }
     if (msg.type === "listModels") {
       return { ok: true, models: await listModels({ ...c, ...msg.override, ...PRESETS_OVERRIDE(msg.override, c) }) };

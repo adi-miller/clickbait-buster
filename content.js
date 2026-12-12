@@ -125,7 +125,17 @@
     if (opts.response && last) lines.push("", "**Model response:**", "", "> " + last.content.slice(0, 3000).replace(/\n/g, "\n> "));
     lines.push("", "**Feedback:**", "", opts.comment || "_(none)_");
     const u = new URL(`https://github.com/${FEEDBACK_REPO}/issues/new`);
-    u.searchParams.set("title", good ? "👍 Feedback" : "👎 Feedback");
+    const prefix = good ? "👍" : "👎";
+    let title = `${prefix} Feedback`;
+    if (opts.comment) {
+      // Race the LLM against a short timeout so the new tab still opens within the click's user activation.
+      const r = await Promise.race([
+        chrome.runtime.sendMessage({ type: "feedbackTitle", text: opts.comment }).catch(() => null),
+        new Promise((res) => setTimeout(() => res(null), 3500))
+      ]);
+      if (r && r.ok && r.title) title = `${prefix} ${r.title}`;
+    }
+    u.searchParams.set("title", title);
     u.searchParams.set("body", lines.join("\n"));
     u.searchParams.set("labels", good ? "thumbs-up" : "thumbs-down");
     window.open(u.toString(), "_blank", "noopener");
@@ -137,6 +147,11 @@
     pendingGood = good;
     consentEl.querySelector(".ct").textContent = tr(good ? "consentUp" : "consentDown");
     consentEl.querySelector("textarea").value = "";
+    if (!good) {
+      const c = current && convs.get(current.url);
+      const e = c && c.messages.length && c.messages[c.messages.length - 1];
+      if (e && e.err && !e.setup) consentEl.querySelector("textarea").value = e.content.slice(0, 2000);
+    }
     consentEl.querySelectorAll(".opt").forEach((o) => o.classList.add("on"));
     setConsent(true);
     consentEl.querySelector("textarea").focus({ preventScroll: true });
@@ -402,12 +417,41 @@
     return [...new Set(parts)].join("\n");
   }
 
+  // Paywalled pages still expose a headline, description and teaser in their metadata.
+  function teaserFromDoc(doc) {
+    const parts = [];
+    for (const s of doc.querySelectorAll('script[type="application/ld+json"]')) {
+      try {
+        const stack = [JSON.parse(s.textContent)];
+        while (stack.length) {
+          const o = stack.pop();
+          if (Array.isArray(o)) stack.push(...o);
+          else if (o && typeof o === "object") {
+            for (const k of ["headline", "description", "articleBody"]) if (typeof o[k] === "string") parts.push(o[k].trim());
+            stack.push(...Object.values(o));
+          }
+        }
+      } catch (_) {}
+    }
+    for (const sel of ['meta[name="description"]', 'meta[property="og:description"]']) {
+      const m = doc.querySelector(sel);
+      if (m && m.content) parts.push(m.content.trim());
+    }
+    return [...new Set(parts.filter(Boolean))].join("\n\n");
+  }
+
+  const MIN_TEASER = 150;
+  const TEASER_NOTE = "[Only the opening teaser of this article was available, likely because it is behind a paywall. Say so in one short line, then summarize what is there.]\n\n";
+
   function extract(doc, fallbackTitle) {
     const h1 = doc.querySelector("h1");
+    const title = (h1 && h1.textContent.trim()) || fallbackTitle;
     let text = textFromLd(doc);
     if (text.length < MIN_TEXT) text = textFromDom(doc);
-    if (text.length < MIN_TEXT) throw new Error(tr("errExtract"));
-    return { title: (h1 && h1.textContent.trim()) || fallbackTitle, text: text.slice(0, MAX_CHARS) };
+    if (text.length >= MIN_TEXT) return { title, text: text.slice(0, MAX_CHARS) };
+    const teaser = teaserFromDoc(doc);
+    if (teaser.length < MIN_TEASER) throw new Error(tr("errExtract"));
+    return { title, text: TEASER_NOTE + teaser.slice(0, MAX_CHARS) };
   }
 
   async function loadArticle(url, fallbackTitle) {
