@@ -34,8 +34,8 @@
     .pills { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 14px 10px; }
     .pills:empty { display: none; }
     .fb { display: none; align-items: center; justify-content: flex-end; gap: 2px; padding: 0 10px 6px; }
-    .fb button { cursor: pointer; border: 0; background: none; border-radius: 6px; padding: 1px 5px; font-size: 13px; opacity: .35; filter: grayscale(1); transition: opacity .15s; }
-    .fb button:hover { opacity: .9; filter: none; background: #f3f4f6; }
+    .fb button { cursor: pointer; border: 0; background: none; border-radius: 6px; padding: 2px 7px; font-size: 16px; opacity: .75; transition: opacity .15s; }
+    .fb button:hover { opacity: 1; background: #f3f4f6; }
     .consent { display: none; flex-direction: column; gap: 8px; padding: 10px 12px 12px; }
     .panel.consenting > :not(.head):not(.consent) { display: none; }
     .panel.consenting .consent { display: flex; }
@@ -134,7 +134,7 @@
   fbEl.querySelector(".down").onclick = () => askConsent(false);
 
   function renderPills(c) {
-    const hasAnswer = c.messages.some((m) => m.role === "assistant" && !m.err);
+    const hasAnswer = c.messages.some((m) => m.role === "assistant");
     fbEl.style.display = hasAnswer ? "flex" : "none";
     pillsEl.replaceChildren();
     (c.suggestions || []).forEach((q) => {

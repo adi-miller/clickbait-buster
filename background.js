@@ -146,7 +146,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, send) => {
     const c = await getConfig();
     if (msg.type === "fetchHtml") {
       const u = new URL(msg.url);
-      if (!/(^|\.)ynet\.co\.il$/.test(u.hostname)) throw new Error("Blocked host");
+      if (!/(^|\.)(ynet|calcalist)\.co\.il$/.test(u.hostname)) throw new Error("Blocked host");
       const res = await fetch(u.href, { credentials: "omit" });
       if (!res.ok) throw new Error(`Article fetch failed (${res.status})`);
       return { ok: true, html: await res.text() };
