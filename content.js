@@ -1,5 +1,5 @@
 (() => {
-  const ARTICLE_SEL = 'a[href*="/article/"]';
+  const ARTICLE_SEL = 'a[href*="/article/"], a[href*="//cz.ynet.co.il/"]';
   const MAX_CHARS = 30000;
   const MIN_TEXT = 300;
   const MAX_TURNS = 12;
