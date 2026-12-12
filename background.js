@@ -106,11 +106,12 @@ chrome.runtime.onConnect.addListener((port) => {
             "Write the reply in this exact shape.\n" +
             "Part 1: if the headline is a question or clickbait (teases a name, an answer, 'the response of X to Y', 'you won't believe who'), open with one short sassy sentence that straight-up answers or reveals it, with no label like 'spoiler' (e.g. headline 'You won't believe who's next' -> 'John's next.'). Then a quick 2-3 sentence summary. If the headline is already direct, give only the 2-3 sentence summary. No preamble.\n" +
             "Part 2: a line containing only ### and then a JSON array of 0 to 3 very short follow-up questions (2-5 words, reusing the headline's wording).\n" +
-            "CRITICAL RULES for Part 2, apply them AFTER you have finished writing Part 1:\n" +
-            "1. Re-read your Part 1. For each candidate question, if Part 1 already states its answer (even partly, e.g. a place, number, name or cause that Part 1 mentions), DELETE that question. Pills must never repeat or rephrase anything Part 1 says.\n" +
-            "2. Keep a question only if the article text contains a clear, specific answer that Part 1 left out.\n" +
-            "3. Keep a question only if it is a gap the headline teases.\n" +
-            "4. Returning [] is correct and preferred over a weak or redundant question. Never pad.\n" +            "Write everything in the language of the homepage headline."
+            "RULES for Part 2, apply them AFTER you have finished writing Part 1:\n" +
+            "1. Offer 2-3 questions a curious reader would ask next, each answerable from the article text with a specific fact.\n" +
+            "2. Never include a question whose answer Part 1 already states; Part 1 shows only the gist, so pick details it left out (who, why, how much, what next, etc.).\n" +
+            "3. Return [] only if the article truly has nothing more to add.\n" +
+            "The JSON must be valid, e.g. [\"שאלה ראשונה?\",\"שאלה שנייה?\"].\n" +
+            "Write everything in the language of the homepage headline."
         }];
         let emitted = 0;
         onDelta = (d) => {

@@ -33,9 +33,9 @@
     .m.wait { color: #999; letter-spacing: 3px; }
     .pills { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 14px 10px; }
     .pills:empty { display: none; }
-    .fb { display: none; align-items: center; gap: 6px; padding: 0 14px 8px; color: #8a8f98; font-size: 12px; }
-    .fb button { cursor: pointer; border: 1px solid #e1e4e8; background: #fff; border-radius: 999px; padding: 1px 8px; font-size: 14px; }
-    .fb button:hover { background: #fff0f1; border-color: #e8353f; }
+    .fb { display: none; align-items: center; justify-content: flex-end; gap: 2px; padding: 0 10px 6px; }
+    .fb button { cursor: pointer; border: 0; background: none; border-radius: 6px; padding: 1px 5px; font-size: 13px; opacity: .35; filter: grayscale(1); transition: opacity .15s; }
+    .fb button:hover { opacity: .9; filter: none; background: #f3f4f6; }
     .consent { display: none; flex-direction: column; gap: 8px; padding: 10px 12px 12px; }
     .panel.consenting > :not(.head):not(.consent) { display: none; }
     .panel.consenting .consent { display: flex; }
@@ -70,7 +70,7 @@
       <div class="head"><span class="t"></span><button class="x" title="סגור">×</button></div>
       <div class="msgs"></div>
       <div class="pills"></div>
-      <div class="fb"><span>עזר?</span><button class="up" title="עזר">👍</button><button class="down" title="לא עזר">👎</button></div>
+      <div class="fb"><button class="up" title="עזר">👍</button><button class="down" title="לא עזר">👎</button></div>
       <div class="row"><input placeholder="שאל שאלה על הכתבה..."><button class="go">שלח</button></div>
       <div class="consent">
         <b class="ct"></b>
