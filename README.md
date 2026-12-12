@@ -2,7 +2,7 @@
 
 A Chrome / Edge extension that answers questions about news articles using **your own** LLM provider.
 
-<img src="docs/demo.gif" align="right" width="300" alt="Demo: hover a ynet article, click the ✨ charm, read the summary, ask a follow-up">
+![Demo: hover a ynet article, click the ✨ charm, read the summary, ask a follow-up](docs/demo.gif)
 
 Hover over an article teaser on a supported news site and a ✨ charm appears next to the headline. Click it to open a small chat popup that:
 

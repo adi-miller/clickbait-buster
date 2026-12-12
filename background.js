@@ -152,6 +152,24 @@ function isNewsHost(u) {
     return m[1] ? u.hostname.endsWith("." + m[2]) : u.hostname === m[2];
   });
 }
+// Storycards special pages (p.ynet.co.il) are client-rendered; their text lives in a story.json.
+async function storycardsHtml(html) {
+  const d = html.match(/STORIES_DOMAIN\s*=\s*"([^"]+)"/);
+  const p = html.match(/STORY_JSON_PATH\s*=\s*"([^"]+)"/);
+  if (!d || !p || d[1] !== "storycards.co" || !/^[\w\/.-]+$/.test(p[1])) return "";
+  const res = await fetch(`https://${d[1]}/${p[1]}`, { credentials: "omit" });
+  if (!res.ok) return "";
+  const out = [];
+  (function walk(o, k) {
+    if (typeof o === "string") {
+      if (k === "desktop" && /\p{L}{3}/u.test(o)) out.push(o.replace(/</g, "&lt;"));
+    } else if (o && typeof o === "object") {
+      for (const [kk, v] of Object.entries(o)) walk(v, kk);
+    }
+  })(await res.json(), "");
+  const title = (html.match(/<title>([^<]*)<\/title>/) || [])[1] || "";
+  return `<article><h1>${title}</h1>${[...new Set(out)].map((t) => `<p>${t}</p>`).join("")}</article>`;
+}
 chrome.runtime.onMessage.addListener((msg, _sender, send) => {
   if (msg.type === "openOptions") {
     chrome.runtime.openOptionsPage();
@@ -165,7 +183,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, send) => {
       if (!isNewsHost(u)) throw new Error("Blocked host");
       const res = await fetch(u.href, { credentials: "omit" });
       if (!res.ok) throw new Error(`Article fetch failed (${res.status})`);
-      return { ok: true, html: await res.text() };
+      const html = await res.text();
+      return { ok: true, html: (await storycardsHtml(html)) || html };
     }
     if (msg.type === "listModels") {
       return { ok: true, models: await listModels({ ...c, ...msg.override, ...PRESETS_OVERRIDE(msg.override, c) }) };
