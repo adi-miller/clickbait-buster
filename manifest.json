@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Clickbait Buster",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "description": "Ask questions about news articles and get quick, no-bait summaries, using your own LLM provider.",
   "permissions": ["storage"],
   "host_permissions": [
@@ -10,6 +10,19 @@
     "https://*.calcalist.co.il/*",
     "https://*.ynetnews.com/*",
     "https://ynetnews.com/*",
+    "https://*.walla.co.il/*",
+    "https://*.maariv.co.il/*",
+    "https://*.israelhayom.co.il/*",
+    "https://*.mako.co.il/*",
+    "https://*.timesofisrael.com/*",
+    "https://*.jpost.com/*",
+    "https://*.haaretz.co.il/*",
+    "https://*.haaretz.com/*",
+    "https://*.13tv.co.il/*",
+    "https://13tv.co.il/*",
+    "https://*.kan.org.il/*",
+    "https://*.globes.co.il/*",
+    "https://*.themarker.com/*",
     "https://api.openai.com/*",
     "https://api.anthropic.com/*",
     "https://openrouter.ai/*"
@@ -32,6 +45,66 @@
     {
       "matches": ["https://www.ynetnews.com/*"],
       "js": ["i18n.js", "sites/ynetnews.js", "content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.walla.co.il/*", "https://news.walla.co.il/*"],
+      "js": ["i18n.js", "sites/walla.js", "content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.maariv.co.il/*"],
+      "js": ["i18n.js", "sites/maariv.js", "content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.israelhayom.co.il/*"],
+      "js": ["i18n.js", "sites/israelhayom.js", "content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.mako.co.il/*"],
+      "js": ["i18n.js", "sites/mako.js", "content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.timesofisrael.com/*"],
+      "js": ["i18n.js", "sites/timesofisrael.js", "content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.jpost.com/*"],
+      "js": ["i18n.js", "sites/jpost.js", "content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.haaretz.co.il/*"],
+      "js": ["i18n.js", "sites/haaretz.js", "content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.haaretz.com/*"],
+      "js": ["i18n.js", "sites/haaretzcom.js", "content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://13tv.co.il/*"],
+      "js": ["i18n.js", "sites/c13.js", "content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.kan.org.il/*"],
+      "js": ["i18n.js", "sites/kan.js", "content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.globes.co.il/*"],
+      "js": ["i18n.js", "sites/globes.js", "content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.themarker.com/*"],
+      "js": ["i18n.js", "sites/themarker.js", "content.js"],
       "run_at": "document_idle"
     }
   ]
