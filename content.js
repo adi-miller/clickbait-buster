@@ -1,0 +1,368 @@
+(() => {
+  const ARTICLE_SEL = 'a[href*="/article/"]';
+  const MAX_CHARS = 30000;
+  const MIN_TEXT = 300;
+  const MAX_TURNS = 12;
+  const isArticlePage = /\/article\//.test(location.pathname);
+
+  const convs = new Map(); // url -> { title, textPromise, messages }
+
+  const css = `
+    :host { all: initial; }
+    * { box-sizing: border-box; }
+    .charm { position: absolute; width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg,#e8353f,#b3141d); color: #fff;
+      display: none; align-items: center; justify-content: center; font-size: 15px; cursor: pointer; pointer-events: auto;
+      box-shadow: 0 3px 10px rgba(0,0,0,.35); user-select: none; z-index: 2; transition: transform .15s; }
+    .charm:hover { transform: scale(1.12); }
+    .charm.show { display: flex; }
+    .panel { position: absolute; width: 380px; max-width: calc(100vw - 16px); display: none; flex-direction: column; overflow: hidden;
+      background: #fff; color: #1f2328; border-radius: 16px; box-shadow: 0 12px 40px rgba(0,0,0,.28), 0 0 0 1px rgba(0,0,0,.06);
+      font: 14px/1.55 system-ui, "Segoe UI", Arial, sans-serif; pointer-events: auto; z-index: 3; direction: rtl; text-align: right; }
+    .panel.show { display: flex; animation: pop .14s ease-out; }
+    @keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+    .head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: linear-gradient(135deg,#e8353f,#b3141d); color: #fff; font-weight: 600; font-size: 13px; }
+    .head .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .head .n { font-weight: 400; font-size: 11px; opacity: .85; white-space: nowrap; }
+    .head .x { cursor: pointer; border: 0; background: rgba(255,255,255,.2); color: #fff; width: 22px; height: 22px; border-radius: 50%; font-size: 15px; line-height: 1; }
+    .head .x:hover { background: rgba(255,255,255,.35); }
+    .msgs { max-height: 46vh; min-height: 56px; overflow-y: auto; padding: 12px 14px 6px; display: flex; flex-direction: column; gap: 8px; }
+    .m { padding: 8px 12px; border-radius: 14px; white-space: pre-wrap; max-width: 94%; }
+    .m.user { background: #d3202a; color: #fff; align-self: flex-start; border-bottom-right-radius: 4px; }
+    .m.bot { background: #f3f4f6; align-self: flex-end; border-bottom-left-radius: 4px; }
+    .m.err { background: #fdeaea; color: #b00; align-self: stretch; max-width: 100%; }
+    .m.wait { color: #999; letter-spacing: 3px; }
+    .pills { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 14px 10px; }
+    .pills:empty { display: none; }
+    .pill { cursor: pointer; border: 1px solid #f1c4c7; color: #b3141d; background: #fff6f6; border-radius: 999px; padding: 4px 12px; font: 13px system-ui, "Segoe UI", Arial, sans-serif; transition: background .12s; }
+    .pill:hover { background: #fde0e2; }
+    .row { display: flex; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid #eee; }
+    input { flex: 1; min-width: 0; padding: 8px 14px; border: 1px solid #d0d5db; border-radius: 999px; font: inherit; direction: rtl; outline: none; }
+    input:focus { border-color: #d3202a; box-shadow: 0 0 0 3px rgba(211,32,42,.15); }
+    button.go { cursor: pointer; padding: 0 16px; border: 0; border-radius: 999px; background: #d3202a; color: #fff; font: inherit; font-weight: 600; }
+    button.go:disabled { opacity: .5; cursor: default; }
+  `;
+  const host = document.createElement("div");
+  host.setAttribute("data-ynet-ask", "1");
+  host.style.cssText = "position:absolute;top:0;left:0;width:0;height:0;z-index:2147483647;";
+  const root = host.attachShadow({ mode: "open" });
+  root.innerHTML = `
+    <style>${css}</style>
+    <div class="charm" title="שאל על הכתבה">✨</div>
+    <div class="panel">
+      <div class="head"><span class="t"></span><button class="x" title="סגור">×</button></div>
+      <div class="msgs"></div>
+      <div class="pills"></div>
+      <div class="row"><input placeholder="שאל שאלה על הכתבה..."><button class="go">שלח</button></div>
+    </div>`;
+  document.documentElement.appendChild(host);
+
+  const charm = root.querySelector(".charm");
+  const panel = root.querySelector(".panel");
+  const titleEl = root.querySelector(".t");
+  const msgsEl = root.querySelector(".msgs");
+  const pillsEl = root.querySelector(".pills");
+
+  function renderPills(c) {
+    pillsEl.replaceChildren();
+    (c.suggestions || []).forEach((q) => {
+      const b = document.createElement("button");
+      b.className = "pill";
+      b.textContent = q;
+      b.onclick = () => send(q);
+      pillsEl.append(b);
+    });
+  }
+
+  function stream(msg, onDelta) {
+    return new Promise((resolve, reject) => {
+      const port = chrome.runtime.connect({ name: "stream" });
+      port.onMessage.addListener((m) => {
+        if (m.delta) onDelta(m.delta);
+        else if (m.error) { port.disconnect(); reject(new Error(m.error)); }
+        else if (m.done) { port.disconnect(); resolve(m); }
+      });
+      port.onDisconnect.addListener(() => reject(new Error("connection closed")));
+      port.postMessage(msg);
+    });
+  }
+
+  // Streams an answer into a live bubble; returns { text, questions }.
+  async function streamInto(c, msg) {
+    let text = "";
+    let bubble = null;
+    const onDelta = (d) => {
+      text += d;
+      if (!current || convs.get(current.url) !== c) return;
+      if (!bubble) {
+        const w = msgsEl.querySelector(".wait");
+        if (w) w.remove();
+        bubble = addBubble("bot", "");
+      }
+      bubble.textContent = text;
+      msgsEl.scrollTop = msgsEl.scrollHeight;
+    };
+    const r = await stream(msg, onDelta);
+    return { text: text.trim(), questions: r.questions || [] };
+  }
+
+  async function summarize(c, url) {
+    busy = true;
+    goBtn.disabled = true;
+    c.messages = [{ role: "user", content: "סכם את הכתבה", hidden: true }];
+    renderMsgs(c);
+    addBubble("bot wait", "•••");
+    try {
+      if (!c.textPromise) c.textPromise = loadArticle(url, c.title);
+      const art = await c.textPromise;
+      const r = await streamInto(c, { type: "summarize", url, title: art.title, teaser: c.title, text: art.text });
+      c.messages.push({ role: "assistant", content: r.text });
+      c.suggestions = r.questions;
+    } catch (e) {
+      c.textPromise = null;
+      c.messages = [{ role: "assistant", content: "שגיאה: " + (e.message || e), err: true }];
+    }
+    busy = false;
+    goBtn.disabled = false;
+    if (current && current.url === url) {
+      renderMsgs(c);
+      renderPills(c);
+      input.focus({ preventScroll: true });
+    }
+  }
+
+  const input = root.querySelector("input");
+  const goBtn = root.querySelector(".go");
+
+  let current = null; // { url, title, el }
+  let busy = false;
+  let hideTimer, closeTimer;
+
+  const normUrl = (href) => {
+    const u = new URL(href, location.href);
+    return u.origin + u.pathname;
+  };
+
+  // Largest ancestor of the hovered node that contains exactly one distinct article link.
+  function findCard(target) {
+    let el = target, best = null;
+    while (el && el !== document.body && el !== document.documentElement) {
+      const links = el.querySelectorAll ? [...el.querySelectorAll(ARTICLE_SEL)] : [];
+      if (el.matches && el.matches(ARTICLE_SEL)) links.push(el);
+      if (links.length > 40) break;
+      const urls = new Set(links.map((a) => normUrl(a.href)));
+      if (urls.size > 1) break;
+      if (urls.size === 1) {
+        const r = el.getBoundingClientRect();
+        if (r.width >= 120 && r.height >= 50 && r.height < 800 && r.width < innerWidth * 0.95) {
+          const [url] = urls;
+          const title = links.map((a) => (a.textContent || "").replace(/\s+/g, " ").trim()).sort((a, b) => b.length - a.length)[0] || "";
+          best = { el, url, title };
+        }
+      }
+      el = el.parentElement;
+    }
+    if (best && new URL(best.url).pathname === location.pathname) return null;
+    return best;
+  }
+
+  function placeCharm(card) {
+    const r = card.el.getBoundingClientRect();
+    current = { url: card.url, title: card.title, el: card.el };
+    charm.style.left = r.left + scrollX + 6 + "px";
+    charm.style.top = Math.max(r.top, 0) + scrollY + 6 + "px";
+    charm.classList.add("show");
+  }
+
+  function hideCharm() {
+    if (isArticlePage || panel.classList.contains("show")) return;
+    charm.classList.remove("show");
+    current = null;
+  }
+
+  function placePanel() {
+    if (isArticlePage) {
+      panel.style.position = "fixed";
+      panel.style.left = "16px";
+      panel.style.top = "auto";
+      panel.style.bottom = "56px";
+      return;
+    }
+    const c = charm.getBoundingClientRect();
+    const w = Math.min(360, innerWidth - 16);
+    const x = Math.min(Math.max(c.left, 8), innerWidth - w - 8);
+    const y = Math.min(Math.max(c.bottom + 6, 8), Math.max(innerHeight - 320, 8));
+    panel.style.left = x + scrollX + "px";
+    panel.style.top = y + scrollY + "px";
+  }
+
+  function closePanel() {
+    panel.classList.remove("show");
+    hideCharm();
+  }
+
+  function conv(url, title) {
+    if (!convs.has(url)) convs.set(url, { title, textPromise: null, messages: [] });
+    return convs.get(url);
+  }
+
+  function addBubble(cls, text) {
+    const d = document.createElement("div");
+    d.className = "m " + cls;
+    d.setAttribute("dir", "auto");
+    d.textContent = text;
+    msgsEl.append(d);
+    msgsEl.scrollTop = msgsEl.scrollHeight;
+    return d;
+  }
+
+  function renderMsgs(c) {
+    msgsEl.replaceChildren();
+    for (const m of c.messages) if (!m.hidden) addBubble(m.role === "user" ? "user" : m.err ? "err" : "bot", m.content);
+  }
+
+  function openPanel() {
+    if (!current) return;
+    const c = conv(current.url, current.title);
+    titleEl.textContent = c.title;
+    renderMsgs(c);
+    panel.classList.add("show");
+    placePanel();
+    if (!c.textPromise) c.textPromise = loadArticle(current.url, c.title); // prefetch the full article
+    c.textPromise.catch(() => {});
+    renderPills(c);
+    if (!c.messages.some((m) => !m.err) && !busy) summarize(c, current.url);
+    else input.focus({ preventScroll: true });
+  }
+
+  // ---- article text ----
+  function textFromLd(doc) {
+    for (const s of doc.querySelectorAll('script[type="application/ld+json"]')) {
+      try {
+        const stack = [JSON.parse(s.textContent)];
+        while (stack.length) {
+          const o = stack.pop();
+          if (Array.isArray(o)) stack.push(...o);
+          else if (o && typeof o === "object") {
+            if (typeof o.articleBody === "string" && o.articleBody.length > MIN_TEXT) {
+              return [o.headline, o.description, o.articleBody].filter(Boolean).join("\n\n");
+            }
+            stack.push(...Object.values(o));
+          }
+        }
+      } catch (_) {}
+    }
+    return "";
+  }
+
+  function textFromDom(doc) {
+    const rootEl = doc.querySelector("article") || doc.querySelector("main") || doc.body;
+    const parts = [...rootEl.querySelectorAll("h1, h2, p, .text_editor_paragraph")]
+      .map((n) => n.textContent.replace(/\s+/g, " ").trim())
+      .filter((t) => t.length > 0);
+    return [...new Set(parts)].join("\n");
+  }
+
+  function extract(doc, fallbackTitle) {
+    const h1 = doc.querySelector("h1");
+    let text = textFromLd(doc);
+    if (text.length < MIN_TEXT) text = textFromDom(doc);
+    if (text.length < MIN_TEXT) throw new Error("לא הצלחתי לחלץ את הטקסט המלא של הכתבה (ייתכן שהיא חסומה או בתשלום).");
+    return { title: (h1 && h1.textContent.trim()) || fallbackTitle, text: text.slice(0, MAX_CHARS) };
+  }
+
+  async function loadArticle(url, fallbackTitle) {
+    if (isArticlePage && url === normUrl(location.href)) return extract(document, fallbackTitle);
+    const r = await chrome.runtime.sendMessage({ type: "fetchHtml", url });
+    if (!r || !r.ok) throw new Error("לא הצלחתי לטעון את הכתבה: " + ((r && r.error) || "no response"));
+    return extract(new DOMParser().parseFromString(r.html, "text/html"), fallbackTitle);
+  }
+
+  // ---- chat ----
+  async function send(preset) {
+    const q = (typeof preset === "string" ? preset : input.value).trim();
+    if (!q || busy || !current) return;
+    const url = current.url;
+    const c = conv(url, current.title);
+    busy = true;
+    goBtn.disabled = true;
+    if (typeof preset !== "string") input.value = "";
+    if (c.suggestions) c.suggestions = c.suggestions.filter((s) => s !== q);
+    renderPills(c);
+    c.messages.push({ role: "user", content: q });
+    renderMsgs(c);
+    addBubble("bot wait", "•••");
+    try {
+      if (!c.textPromise) c.textPromise = loadArticle(url, c.title);
+      const art = await c.textPromise;
+      const history = c.messages
+        .filter((m) => !m.err)
+        .slice(-MAX_TURNS * 2)
+        .map(({ role, content }) => ({ role, content }));
+      const r = await streamInto(c, { type: "chat", url, title: art.title, teaser: c.title, text: art.text, messages: history });
+      c.messages.push({ role: "assistant", content: r.text });
+    } catch (e) {
+      c.textPromise = null; // allow a retry to refetch
+      c.messages.push({ role: "assistant", content: "שגיאה: " + (e.message || e), err: true });
+    }
+    busy = false;
+    goBtn.disabled = false;
+    if (current && current.url === url) renderMsgs(c);
+    input.focus({ preventScroll: true });
+  }
+
+  goBtn.onclick = send;
+  input.addEventListener("keydown", (e) => {
+    e.stopPropagation(); // keep ynet shortcuts from firing while typing
+    if (e.key === "Enter") send();
+    if (e.key === "Escape") closePanel();
+  });
+  ["keyup", "keypress"].forEach((t) => input.addEventListener(t, (e) => e.stopPropagation()));
+  root.querySelector(".x").onclick = closePanel;
+
+  // ---- hover wiring ----
+  charm.addEventListener("mouseenter", () => {
+    clearTimeout(hideTimer);
+    openPanel();
+  });
+  charm.addEventListener("click", openPanel);
+
+  host.addEventListener("mouseenter", () => {
+    clearTimeout(hideTimer);
+    clearTimeout(closeTimer);
+  });
+  host.addEventListener("mouseleave", () => {
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(() => {
+      if (!busy && root.activeElement !== input && !input.value) closePanel();
+    }, 700);
+  });
+
+  if (isArticlePage) {
+    const h1 = document.querySelector("h1");
+    current = { url: normUrl(location.href), title: (h1 && h1.textContent.trim()) || document.title, el: document.body };
+    charm.style.position = "fixed";
+    charm.style.left = "16px";
+    charm.style.bottom = "16px";
+    charm.classList.add("show");
+    return;
+  }
+
+  document.addEventListener("mouseover", (e) => {
+    if (e.target === host) return;
+    if (panel.classList.contains("show")) return; // keep the charm fixed while chatting
+    const card = findCard(e.target);
+    clearTimeout(hideTimer);
+    if (card) {
+      if (!current || current.el !== card.el) placeCharm(card);
+    } else {
+      hideTimer = setTimeout(hideCharm, 400);
+    }
+  });
+
+  document.addEventListener("mousedown", (e) => {
+    if (e.target !== host && panel.classList.contains("show")) closePanel();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && panel.classList.contains("show")) closePanel();
+  });
+})();

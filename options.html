@@ -1,0 +1,40 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Ynet Ask settings</title>
+<style>
+  body { font: 14px system-ui; max-width: 520px; margin: 24px auto; }
+  label { display: block; margin-top: 14px; font-weight: 600; }
+  input, select { width: 100%; padding: 6px; box-sizing: border-box; }
+  button { margin-top: 14px; padding: 6px 12px; }
+  #status { margin-top: 10px; white-space: pre-wrap; }
+  small { color: #666; font-weight: normal; }
+</style>
+<h2>Ynet Ask settings</h2>
+
+<label>Provider
+  <select id="provider">
+    <option value="azure">Azure OpenAI (base URL = https://RESOURCE.openai.azure.com/openai/v1, model = deployment name)</option>
+    <option value="openai">OpenAI</option>
+    <option value="anthropic">Anthropic (Claude)</option>
+    <option value="custom">Custom OpenAI-compatible (Ollama, OpenRouter, ...)</option>
+  </select>
+</label>
+
+<label>Base URL <small>(leave empty for the provider default)</small>
+  <input id="baseUrl" placeholder="https://...">
+</label>
+
+<label>API key / token 
+  <input id="apiKey" type="password">
+</label>
+
+<button id="load">Load models</button>
+
+<label>Model
+  <input id="model" list="models" placeholder="e.g. openai/gpt-4.1">
+  <datalist id="models"></datalist>
+</label>
+
+<button id="save">Save</button>
+<div id="status"></div>
+<script src="options.js"></script>

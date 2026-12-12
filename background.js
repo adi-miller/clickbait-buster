@@ -1,0 +1,169 @@
+const PRESETS = {
+  openai: { baseUrl: "https://api.openai.com/v1", style: "openai" },
+  custom: { baseUrl: "", style: "openai" },
+  anthropic: { baseUrl: "https://api.anthropic.com/v1", style: "anthropic" },
+  azure: { baseUrl: "", style: "openai" }
+};
+
+async function getConfig() {
+  const c = await chrome.storage.local.get({ provider: "openai", baseUrl: "", apiKey: "", model: "" });
+  const preset = PRESETS[c.provider] || PRESETS.custom;
+  return {
+    ...c,
+    style: preset.style,
+    baseUrl: (c.baseUrl || preset.baseUrl).replace(/\/+$/, "")
+  };
+}
+
+function headers(c) {
+  if (c.style === "anthropic") {
+    return {
+      "Content-Type": "application/json",
+      "x-api-key": c.apiKey,
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+    };
+  }
+  if (c.provider === "azure") return { "Content-Type": "application/json", "api-key": c.apiKey };
+  return { "Content-Type": "application/json", Authorization: `Bearer ${c.apiKey}` };
+}
+
+async function checkOk(r) {
+  if (!r.ok) throw new Error(`${r.status} ${r.statusText}: ${(await r.text()).slice(0, 300)}`);
+  return r.json();
+}
+
+async function listModels(c) {
+  if (c.provider === "azure") {
+    const root = c.baseUrl.replace(/\/openai\/v1$/, "");
+    const j = await checkOk(await fetch(`${root}/openai/deployments?api-version=2023-03-15-preview`, { headers: headers(c) }));
+    return j.data.map((d) => d.id).sort();
+  }
+  const j = await checkOk(await fetch(`${c.baseUrl}/models`, { headers: headers(c) }));
+  return (j.data || j.models || []).map((m) => m.id || m.name).sort();
+}
+
+async function chat(c, system, messages, onDelta) {
+  if (!c.apiKey && c.provider !== "custom") throw new Error("No API key configured. Open the extension options.");
+  if (!c.model) throw new Error("No model selected. Open the extension options.");
+  const anth = c.style === "anthropic";
+  const post = (extra) => fetch(anth ? `${c.baseUrl}/messages` : `${c.baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: headers(c),
+    body: JSON.stringify(anth
+      ? { model: c.model, max_tokens: 1500, stream: true, system, messages }
+      : { model: c.model, stream: true, ...extra, messages: [{ role: "system", content: system }, ...messages] })
+  });
+  // Reasoning models think for several seconds before the first token; turn it off where supported.
+  let res = anth ? await post() : await post({ reasoning_effort: "none" });
+  if (res.status === 400 && !anth) res = await post();
+  if (!res.ok) throw new Error(`${res.status} ${res.statusText}: ${(await res.text()).slice(0, 300)}`);
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "", full = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, i).trim();
+      buf = buf.slice(i + 1);
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (!data || data === "[DONE]") continue;
+      let j;
+      try { j = JSON.parse(data); } catch (_) { continue; }
+      const d = anth ? (j.type === "content_block_delta" && j.delta && j.delta.text) : (j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content);
+      if (d) { full += d; if (onDelta) onDelta(d); }
+    }
+  }
+  return full;
+}
+const SYSTEM =
+  "You are a reading assistant for a single news article from ynet.co.il. The full article text is provided below between the markers. " +
+  "Ground every answer strictly in that text. If the article does not contain the answer, say so plainly and do not guess or use outside knowledge, " +
+  "except for brief neutral clarification of terms. When useful, quote or closely paraphrase the relevant passage. " +
+  "This is a conversation: use earlier turns to resolve follow-up questions. Be brief and direct: no greetings, no preamble, no closing offers, no restating the question. Answer in the language of the user's latest question.";
+
+const SASS =
+  "Tone: a little sassy and playful, like a witty friend who already read it for you. Short punchy sentences, no corporate filler.";
+
+chrome.runtime.onConnect.addListener((port) => {
+  port.onMessage.addListener(async (msg) => {
+    try {
+      const c = await getConfig();
+      const system = `${SYSTEM}\n${SASS}\n\nArticle URL: ${msg.url}\nArticle title: ${msg.title}${msg.teaser && msg.teaser !== msg.title ? `\nHeadline the reader saw on the homepage (may differ from the title; this is what they are curious about, treat it as the headline to resolve): ${msg.teaser}` : ""}\n\n=== ARTICLE START ===\n${msg.text}\n=== ARTICLE END ===`;
+      let messages = msg.messages;
+      let hold = ""; // text withheld once the question delimiter may be starting
+      let sawDelim = false, shown = "";
+      const emit = (d) => port.postMessage({ delta: d });
+      let onDelta = emit;
+      if (msg.type === "summarize") {
+        messages = [{
+          role: "user",
+          content:
+            "Write the reply in this exact shape.\n" +
+            "Part 1: if the headline is a question or clickbait (teases a name, an answer, 'the response of X to Y', 'you won't believe who'), open with one short sassy sentence that straight-up answers or reveals it, with no label like 'spoiler' (e.g. headline 'You won't believe who's next' -> 'John's next.'). Then a quick 2-3 sentence summary. If the headline is already direct, give only the 2-3 sentence summary. No preamble.\n" +
+            "Part 2: a line containing only ### and then a JSON array of 0 to 3 very short follow-up questions (2-5 words, reusing the headline's wording).\n" +
+            "CRITICAL RULES for Part 2, apply them AFTER you have finished writing Part 1:\n" +
+            "1. Re-read your Part 1. For each candidate question, if Part 1 already states its answer (even partly, e.g. a place, number, name or cause that Part 1 mentions), DELETE that question. Pills must never repeat or rephrase anything Part 1 says.\n" +
+            "2. Keep a question only if the article text contains a clear, specific answer that Part 1 left out.\n" +
+            "3. Keep a question only if it is a gap the headline teases.\n" +
+            "4. Returning [] is correct and preferred over a weak or redundant question. Never pad.\n" +            "Write everything in the language of the homepage headline."
+        }];
+        let emitted = 0;
+        onDelta = (d) => {
+          if (sawDelim) { hold += d; return; }
+          shown += d;
+          const k = shown.indexOf("###");
+          if (k >= 0) {
+            sawDelim = true;
+            hold = shown.slice(k + 3);
+            if (k > emitted) emit(shown.slice(emitted, k));
+            emitted = k;
+            return;
+          }
+          const safeEnd = shown.length - (shown.match(/#{1,2}$/) || [""])[0].length;
+          if (safeEnd > emitted) { emit(shown.slice(emitted, safeEnd)); emitted = safeEnd; }
+        };
+      }      await chat(c, system, messages, onDelta);
+      let questions = [];
+      if (msg.type === "summarize") {
+        const m = hold.match(/\[[\s\S]*\]/);
+        try { questions = JSON.parse(m ? m[0] : "[]"); } catch (_) {}
+        questions = questions.filter((q) => typeof q === "string" && q.trim()).slice(0, 3);
+      }
+      port.postMessage({ done: true, questions });
+    } catch (e) {
+      port.postMessage({ error: String(e.message || e) });
+    }
+  });
+});
+chrome.runtime.onMessage.addListener((msg, _sender, send) => {
+  (async () => {
+    const c = await getConfig();
+    if (msg.type === "fetchHtml") {
+      const u = new URL(msg.url);
+      if (!/(^|\.)ynet\.co\.il$/.test(u.hostname)) throw new Error("Blocked host");
+      const res = await fetch(u.href, { credentials: "omit" });
+      if (!res.ok) throw new Error(`Article fetch failed (${res.status})`);
+      return { ok: true, html: await res.text() };
+    }
+    if (msg.type === "listModels") {
+      return { ok: true, models: await listModels({ ...c, ...msg.override, ...PRESETS_OVERRIDE(msg.override, c) }) };
+    }
+  })()
+    .then(send)
+    .catch((e) => send({ ok: false, error: String(e.message || e) }));
+  return true;
+});
+
+// Lets the options page test unsaved settings.
+function PRESETS_OVERRIDE(o = {}, c) {
+  const provider = o.provider || c.provider;
+  const preset = PRESETS[provider] || PRESETS.custom;
+  return { style: preset.style, baseUrl: (o.baseUrl || preset.baseUrl).replace(/\/+$/, "") };
+}
+
+chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());

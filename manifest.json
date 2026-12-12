@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Ynet Ask",
+  "version": "0.1.0",
+  "description": "Ask an LLM (your own provider) questions about ynet articles.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://*.ynet.co.il/*",
+    "https://ynet.co.il/*",
+    "https://api.openai.com/*",
+    "https://api.anthropic.com/*"
+  ],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js" },
+  "options_page": "options.html",
+  "action": { "default_title": "Ynet Ask settings" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.ynet.co.il/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
