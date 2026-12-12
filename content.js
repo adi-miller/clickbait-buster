@@ -33,6 +33,9 @@
     .m.wait { color: #999; letter-spacing: 3px; }
     .pills { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 14px 10px; }
     .pills:empty { display: none; }
+    .fb { display: none; align-items: center; gap: 6px; padding: 0 14px 8px; color: #8a8f98; font-size: 12px; }
+    .fb button { cursor: pointer; border: 1px solid #e1e4e8; background: #fff; border-radius: 999px; padding: 1px 8px; font-size: 14px; }
+    .fb button:hover { background: #fff0f1; border-color: #e8353f; }
     .pill { cursor: pointer; border: 1px solid #f1c4c7; color: #b3141d; background: #fff6f6; border-radius: 999px; padding: 4px 12px; font: 13px system-ui, "Segoe UI", Arial, sans-serif; transition: background .12s; }
     .pill:hover { background: #fde0e2; }
     .row { display: flex; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid #eee; }
@@ -52,6 +55,7 @@
       <div class="head"><span class="t"></span><button class="x" title="סגור">×</button></div>
       <div class="msgs"></div>
       <div class="pills"></div>
+      <div class="fb"><span>עזר?</span><button class="up" title="עזר">👍</button><button class="down" title="לא עזר">👎</button></div>
       <div class="row"><input placeholder="שאל שאלה על הכתבה..."><button class="go">שלח</button></div>
     </div>`;
   document.documentElement.appendChild(host);
@@ -61,8 +65,34 @@
   const titleEl = root.querySelector(".t");
   const msgsEl = root.querySelector(".msgs");
   const pillsEl = root.querySelector(".pills");
+  const fbEl = root.querySelector(".fb");
+
+  // Opens a pre-filled GitHub issue; GitHub shows its own sign-in page if the user isn't signed in.
+  const FEEDBACK_REPO = "adi-miller/clickbait-buster";
+  async function sendFeedback(good) {
+    if (!current) return;
+    const { model = "", provider = "" } = await chrome.storage.local.get(["model", "provider"]);
+    const body = [
+      `**Rating:** ${good ? "👍 helpful" : "👎 not helpful"}`,
+      `**Article:** ${current.url}`,
+      `**Headline:** ${current.title || ""}`,
+      `**Model:** ${provider} / ${model}`,
+      "",
+      "**What happened?** (optional)",
+      ""
+    ].join("\n");
+    const u = new URL(`https://github.com/${FEEDBACK_REPO}/issues/new`);
+    u.searchParams.set("title", good ? "👍 Feedback" : "👎 Feedback");
+    u.searchParams.set("body", body);
+    u.searchParams.set("labels", good ? "thumbs-up" : "thumbs-down");
+    window.open(u.toString(), "_blank", "noopener");
+  }
+  fbEl.querySelector(".up").onclick = () => sendFeedback(true);
+  fbEl.querySelector(".down").onclick = () => sendFeedback(false);
 
   function renderPills(c) {
+    const hasAnswer = c.messages.some((m) => m.role === "assistant" && !m.err);
+    fbEl.style.display = hasAnswer ? "flex" : "none";
     pillsEl.replaceChildren();
     (c.suggestions || []).forEach((q) => {
       const b = document.createElement("button");
