@@ -66,7 +66,7 @@
     button.go:disabled { opacity: .5; cursor: default; }
   `;
   const host = document.createElement("div");
-  host.setAttribute("data-ynet-ask", "1");
+  host.setAttribute("data-clickbait-buster", "1");
   host.style.cssText = "position:absolute;top:0;left:0;width:0;height:0;z-index:2147483647;";
   const root = host.attachShadow({ mode: "open" });
   root.innerHTML = `
@@ -397,7 +397,7 @@
 
   goBtn.onclick = send;
   input.addEventListener("keydown", (e) => {
-    e.stopPropagation(); // keep ynet shortcuts from firing while typing
+    e.stopPropagation(); // keep the site's shortcuts from firing while typing
     if (e.key === "Enter") send();
     if (e.key === "Escape") closePanel();
   });

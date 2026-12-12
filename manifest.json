@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Clickbait Buster",
   "version": "0.1.0",
-  "description": "Ask an LLM (your own provider) questions about ynet articles.",
+  "description": "Ask questions about news articles and get quick, no-bait summaries, using your own LLM provider.",
   "permissions": ["storage"],
   "host_permissions": [
     "https://*.ynet.co.il/*",

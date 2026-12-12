@@ -81,7 +81,7 @@ async function chat(c, system, messages, onDelta) {
   return full;
 }
 const SYSTEM =
-  "You are a reading assistant for a single news article from ynet.co.il. The full article text is provided below between the markers. " +
+  "You are a reading assistant for a single news article. The full article text is provided below between the markers. " +
   "Ground every answer strictly in that text. If the article does not contain the answer, say so plainly and do not guess or use outside knowledge, " +
   "except for brief neutral clarification of terms. When useful, quote or closely paraphrase the relevant passage. " +
   "This is a conversation: use earlier turns to resolve follow-up questions. Be brief and direct: no greetings, no preamble, no closing offers, no restating the question. Answer in the language of the user's latest question.";
