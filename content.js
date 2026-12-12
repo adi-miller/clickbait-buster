@@ -36,25 +36,19 @@
     .fb { display: none; align-items: center; gap: 6px; padding: 0 14px 8px; color: #8a8f98; font-size: 12px; }
     .fb button { cursor: pointer; border: 1px solid #e1e4e8; background: #fff; border-radius: 999px; padding: 1px 8px; font-size: 14px; }
     .fb button:hover { background: #fff0f1; border-color: #e8353f; }
-    .consent { display: none; flex-direction: column; gap: 10px; padding: 14px 16px 16px; }
+    .consent { display: none; flex-direction: column; gap: 8px; padding: 10px 12px 12px; }
     .panel.consenting > :not(.head):not(.consent) { display: none; }
     .panel.consenting .consent { display: flex; }
-    .consent .ct { font-size: 15px; }
-    .consent .sub { margin: -4px 0 2px; color: #6a717b; font-size: 12.5px; }
-    .opt { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #e6e8eb; border-radius: 12px; cursor: pointer; transition: background .12s, border-color .12s; }
-    .opt:hover { background: #fafafa; }
-    .opt.on { border-color: #f1c4c7; background: #fff8f8; }
-    .opt .ic { font-size: 16px; width: 22px; text-align: center; }
-    .opt .tx { flex: 1; min-width: 0; line-height: 1.3; }
-    .opt .tx b { display: block; font-size: 13px; font-weight: 600; }
-    .opt .tx small { display: block; color: #8a8f98; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; text-align: right; }
-    .sw { flex: none; width: 34px; height: 20px; border-radius: 999px; background: #cfd4da; position: relative; transition: background .15s; }
-    .sw::after { content: ""; position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
-    .opt.on .sw { background: #d3202a; }
-    .opt.on .sw::after { transform: translateX(-14px); }
-    .consent .note { margin: 0; color: #8a8f98; font-size: 11.5px; }
+    .consent .ct { font-size: 13.5px; }
+    .consent textarea { width: 100%; box-sizing: border-box; min-height: 84px; resize: vertical; padding: 8px 10px; border: 1px solid #d0d5db; border-radius: 12px; font: 13px/1.45 system-ui, "Segoe UI", Arial, sans-serif; direction: rtl; outline: none; }
+    .consent textarea:focus { border-color: #d3202a; box-shadow: 0 0 0 3px rgba(211,32,42,.15); }
+    .share { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+    .share > span { color: #8a8f98; font-size: 11.5px; margin-inline-end: 2px; }
+    .opt { cursor: pointer; padding: 2px 9px; border-radius: 999px; border: 1px solid #e1e4e8; color: #8a8f98; font-size: 12px; background: #fff; user-select: none; text-decoration: line-through; }
+    .opt.on { border-color: #f1c4c7; background: #fff3f3; color: #b3141d; text-decoration: none; }
+    .consent .note { margin: 0; color: #8a8f98; font-size: 11px; }
     .cbtns { display: flex; gap: 8px; }
-    .cbtns button { cursor: pointer; padding: 8px 14px; border-radius: 999px; border: 1px solid #d0d5db; background: #fff; font: inherit; }
+    .cbtns button { cursor: pointer; padding: 6px 14px; border-radius: 999px; border: 1px solid #d0d5db; background: #fff; font: inherit; }
     .cbtns button.ok { flex: 1; border: 0; background: #d3202a; color: #fff; font-weight: 600; }
     .cbtns button.ok:hover { background: #b3141d; }
     .pill { cursor: pointer; border: 1px solid #f1c4c7; color: #b3141d; background: #fff6f6; border-radius: 999px; padding: 4px 12px; font: 13px system-ui, "Segoe UI", Arial, sans-serif; transition: background .12s; }
@@ -80,12 +74,10 @@
       <div class="row"><input placeholder="שאל שאלה על הכתבה..."><button class="go">שלח</button></div>
       <div class="consent">
         <b class="ct"></b>
-        <div class="sub">יופיע כ-Issue ב-GitHub מהחשבון שלך. בחר מה לשתף:</div>
-        <div class="opt on" data-k="provider"><span class="ic">🧩</span><span class="tx"><b>ספק ה-LLM</b><small></small></span><span class="sw"></span></div>
-        <div class="opt on" data-k="model"><span class="ic">🤖</span><span class="tx"><b>המודל</b><small></small></span><span class="sw"></span></div>
-        <div class="opt on" data-k="link"><span class="ic">🔗</span><span class="tx"><b>קישור לכתבה</b><small></small></span><span class="sw"></span></div>
-        <div class="opt on" data-k="response"><span class="ic">💬</span><span class="tx"><b>תשובת המודל</b><small></small></span><span class="sw"></span></div>
-        <p class="note">ה-Issue גלוי לכולם. תוכל לערוך אותו ב-GitHub לפני השליחה.</p>
+        <textarea placeholder="מה היה טוב / מה השתבש? (לא חובה)"></textarea>
+        <div class="share"><span>שתף:</span>
+          <span class="opt on" data-k="provider">ספק</span><span class="opt on" data-k="model">מודל</span><span class="opt on" data-k="link">קישור לכתבה</span><span class="opt on" data-k="response">תשובת המודל</span></div>
+        <p class="note">נפתח כ-Issue ציבורי ב-GitHub מהחשבון שלך; אפשר לערוך שם לפני השליחה.</p>
         <div class="cbtns"><button class="ok">המשך ל-GitHub</button><button class="cancel">ביטול</button></div>
       </div>
     </div>`;
@@ -111,7 +103,7 @@
     if (opts.provider) lines.push(`**Provider:** ${provider}`);
     if (opts.model) lines.push(`**Model:** ${model}`);
     if (opts.response && last) lines.push("", "**Model response:**", "", "> " + last.content.slice(0, 3000).replace(/\n/g, "\n> "));
-    lines.push("", "**What happened?** (optional)", "");
+    lines.push("", "**Feedback:**", "", opts.comment || "_(none)_");
     const u = new URL(`https://github.com/${FEEDBACK_REPO}/issues/new`);
     u.searchParams.set("title", good ? "👍 Feedback" : "👎 Feedback");
     u.searchParams.set("body", lines.join("\n"));
@@ -123,23 +115,20 @@
   function setConsent(on) { panel.classList.toggle("consenting", on); }
   async function askConsent(good) {
     pendingGood = good;
-    const c = current && convs.get(current.url);
-    const last = c && [...c.messages].reverse().find((m) => m.role === "assistant" && !m.err);
-    const { model = "", provider = "" } = await chrome.storage.local.get(["model", "provider"]);
-    const info = { provider, model, link: current ? current.url.replace(/^https?:\/\//, "") : "", response: last ? last.content.replace(/\s+/g, " ").slice(0, 80) : "" };
     consentEl.querySelector(".ct").textContent = good ? "👍 שמחים שזה עזר" : "👎 מצטערים שזה לא עזר";
-    consentEl.querySelectorAll(".opt").forEach((o) => {
-      o.classList.add("on");
-      o.querySelector("small").textContent = info[o.dataset.k] || "—";
-    });
+    consentEl.querySelector("textarea").value = "";
+    consentEl.querySelectorAll(".opt").forEach((o) => o.classList.add("on"));
     setConsent(true);
+    consentEl.querySelector("textarea").focus({ preventScroll: true });
   }
+  const fbText = consentEl.querySelector("textarea");
+  ["keydown", "keyup", "keypress"].forEach((t) => fbText.addEventListener(t, (e) => e.stopPropagation()));
   consentEl.querySelectorAll(".opt").forEach((o) => { o.onclick = () => o.classList.toggle("on"); });
   consentEl.querySelector(".cancel").onclick = () => setConsent(false);
   consentEl.querySelector(".ok").onclick = () => {
     const v = (k) => consentEl.querySelector(`[data-k=${k}]`).classList.contains("on");
     setConsent(false);
-    sendFeedback(pendingGood, { provider: v("provider"), model: v("model"), link: v("link"), response: v("response") });
+    sendFeedback(pendingGood, { provider: v("provider"), model: v("model"), link: v("link"), response: v("response"), comment: fbText.value.trim().slice(0, 2000) });
   };
   fbEl.querySelector(".up").onclick = () => askConsent(true);
   fbEl.querySelector(".down").onclick = () => askConsent(false);
