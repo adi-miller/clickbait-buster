@@ -11,7 +11,27 @@ Hover over an article teaser on a supported news site and a ✨ charm appears ne
 - lets you ask your own follow-up questions
 - lets you rate the answer 👍/👎 and optionally send feedback as a GitHub issue
 
-Currently it activates on `ynet.co.il`.
+Supported sites:
+
+| Site | Provider | Notes |
+|---|---|---|
+| ynet, iCar links | `sites/ynet.js` | |
+| ynetnews | `sites/ynetnews.js` | English |
+| Calcalist | `sites/calcalist.js` | |
+| Walla | `sites/walla.js` | |
+| Maariv | `sites/maariv.js` | |
+| Israel Hayom | `sites/israelhayom.js` | |
+| Mako / N12 | `sites/mako.js` | |
+| Times of Israel | `sites/timesofisrael.js` | English |
+| Jerusalem Post | `sites/jpost.js` | English |
+| Haaretz | `sites/haaretz.js` | premium articles can't be read |
+| TheMarker | `sites/themarker.js` | premium articles can't be read |
+| Channel 13 | `sites/c13.js` | |
+| Kan | `sites/kan.js` | |
+| Globes | `sites/globes.js` | |
+| iCar | `sites/icar.js` | |
+
+Not supported: haaretz.com (no usable teaser cards, mostly premium).
 
 ## Privacy
 
@@ -92,6 +112,7 @@ Each site is a small "provider" file; the site is enabled automatically by its m
      titleSelector: "h1, h2, h3"                    // headline inside a link
    });
    ```
+   Optional fields: `linkFilter: (a) => bool` to reject links the selector can't exclude, and `keepQuery: ["id"]` to keep query params that identify the article.
 2. In `manifest.json` add the site to `host_permissions` (`https://*.example.com/*`) and a `content_scripts` entry with `"js": ["i18n.js", "sites/<name>.js", "content.js"]`.
 3. The article-fetch allow-list is derived from `host_permissions`, so nothing else is needed.
 

@@ -230,9 +230,19 @@
   let busy = false;
   let hideTimer, closeTimer;
 
+  // Some sites identify the article in the query string (e.g. Globes ?did=); providers list those params in keepQuery.
   const normUrl = (href) => {
     const u = new URL(href, location.href);
-    return u.origin + u.pathname;
+    const q = (provider.keepQuery || []).filter((k) => u.searchParams.has(k)).map((k) => `${k}=${u.searchParams.get(k)}`);
+    return u.origin + u.pathname + (q.length ? "?" + q.join("&") : "");
+  };
+
+  // Links matching articleSelector, optionally narrowed by the provider's linkFilter (for URL shapes CSS can't express).
+  const isArticleLink = (a) => !provider.linkFilter || provider.linkFilter(a);
+  const articleLinks = (el) => {
+    const links = el.querySelectorAll ? [...el.querySelectorAll(ARTICLE_SEL)] : [];
+    if (el.matches && el.matches(ARTICLE_SEL)) links.push(el);
+    return links.filter(isArticleLink);
   };
 
   // Prefer the real title element; labels (e.g. "Exclusive") are separate nodes that textContent would glue to the title.
@@ -246,8 +256,7 @@
   function findCard(target) {
     let el = target, best = null;
     while (el && el !== document.body && el !== document.documentElement) {
-      const links = el.querySelectorAll ? [...el.querySelectorAll(ARTICLE_SEL)] : [];
-      if (el.matches && el.matches(ARTICLE_SEL)) links.push(el);
+      const links = articleLinks(el);
       if (links.length > 40) break;
       const urls = new Set(links.map((a) => normUrl(a.href)));
       if (urls.size > 1) break;
@@ -271,7 +280,7 @@
     let left = r.left, top = Math.max(r.top, 0);
     // Tall hero cards put the image beside the text; anchor to the text column so the charm is not on the picture.
     const img = card.el.querySelector("img, picture, video");
-    const link = card.el.querySelector(ARTICLE_SEL);
+    const link = articleLinks(card.el)[0];
     if (r.height >= 300 && img && link) {
       const ir = img.getBoundingClientRect();
       let box = link;
