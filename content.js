@@ -215,6 +215,13 @@
     return u.origin + u.pathname;
   };
 
+  // Prefer the real title element; labels like "בלעדי" are separate nodes that textContent would glue to the title.
+  function headlineOf(a) {
+    const t = a.querySelector("h1, h2, h3, .slotTitle, .title");
+    const raw = t ? t.textContent : (a.innerText || a.textContent || "");
+    return raw.replace(/\s+/g, " ").trim();
+  }
+
   // Largest ancestor of the hovered node that contains exactly one distinct article link.
   function findCard(target) {
     let el = target, best = null;
@@ -228,7 +235,7 @@
         const r = el.getBoundingClientRect();
         if (r.width >= 120 && r.height >= 50 && r.height < 800 && r.width < innerWidth * 0.95) {
           const [url] = urls;
-          const title = links.map((a) => (a.textContent || "").replace(/\s+/g, " ").trim()).sort((a, b) => b.length - a.length)[0] || "";
+          const title = links.map(headlineOf).sort((a, b) => b.length - a.length)[0] || "";
           best = { el, url, title };
         }
       }
