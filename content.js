@@ -229,7 +229,8 @@
         if (r.width >= 120 && r.height >= 50 && r.height < 800 && r.width < innerWidth * 0.95) {
           const [url] = urls;
           const title = links.map((a) => (a.textContent || "").replace(/\s+/g, " ").trim()).sort((a, b) => b.length - a.length)[0] || "";
-          best = { el, url, title };
+          const head = links.slice().sort((a, b) => (b.textContent || "").trim().length - (a.textContent || "").trim().length)[0];
+          best = { el, url, title, head };
         }
       }
       el = el.parentElement;
@@ -241,8 +242,19 @@
   function placeCharm(card) {
     const r = card.el.getBoundingClientRect();
     current = { url: card.url, title: card.title, el: card.el };
-    charm.style.left = r.left + scrollX + 6 + "px";
-    charm.style.top = Math.max(r.top, 0) + scrollY + 6 + "px";
+    let left = r.left + 6, top = Math.max(r.top, 0) + 6;
+    // Anchor to the headline text itself so the charm never lands on the card image.
+    if (card.head && (card.head.textContent || "").trim()) {
+      const rg = document.createRange();
+      rg.selectNodeContents(card.head);
+      const hr = rg.getBoundingClientRect();
+      if (hr.width > 0 && hr.height > 0) {
+        left = hr.left - 36 >= 0 ? hr.left - 36 : hr.right + 6;
+        top = hr.top + Math.max(0, (hr.height - 30) / 2);
+      }
+    }
+    charm.style.left = left + scrollX + "px";
+    charm.style.top = top + scrollY + "px";
     charm.classList.add("show");
   }
 
