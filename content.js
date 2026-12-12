@@ -320,7 +320,8 @@
   function addBubble(cls, text) {
     const d = document.createElement("div");
     d.className = "m " + cls;
-    d.setAttribute("dir", "auto");
+    // Explicit direction: "auto" flips mid-stream when the first characters are neutral (digits, quotes).
+    d.setAttribute("dir", isRtl ? "rtl" : "ltr");
     d.textContent = text;
     msgsEl.append(d);
     msgsEl.scrollTop = msgsEl.scrollHeight;
