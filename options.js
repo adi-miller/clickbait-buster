@@ -1,9 +1,33 @@
 const $ = (id) => document.getElementById(id);
-const status = (t) => ($("status").textContent = t);
+const status = (t, kind = "") => {
+  $("status").textContent = t;
+  $("status").className = kind;
+};
 
-chrome.storage.local.get({ provider: "openai", baseUrl: "", apiKey: "", model: "" }).then((c) => {
-  for (const k of Object.keys(c)) $(k).value = c[k];
+const HINTS = {
+  azure: "Base URL: https://RESOURCE.openai.azure.com/openai/v1. Model = your deployment name.",
+  openai: "Uses https://api.openai.com/v1 unless you set a Base URL.",
+  anthropic: "Uses https://api.anthropic.com/v1 unless you set a Base URL.",
+  custom: "Any OpenAI-compatible endpoint. Base URL is required; the key may be empty (e.g. Ollama)."
+};
+const showHint = () => ($("providerHint").textContent = HINTS[$("provider").value] || "");
+$("provider").onchange = showHint;
+
+function fillModels(list) {
+  $("models").replaceChildren(...list.map((m) => Object.assign(document.createElement("option"), { value: m })));
+}
+
+chrome.storage.local.get({ provider: "openai", baseUrl: "", apiKey: "", model: "", models: [] }).then((c) => {
+  for (const k of ["provider", "baseUrl", "apiKey", "model"]) $(k).value = c[k];
+  fillModels(c.models);
+  showHint();
 });
+
+$("reveal").onclick = () => {
+  const show = $("apiKey").type === "password";
+  $("apiKey").type = show ? "text" : "password";
+  $("reveal").textContent = show ? "Hide" : "Show";
+};
 
 function current() {
   return { provider: $("provider").value, baseUrl: $("baseUrl").value.trim(), apiKey: $("apiKey").value.trim(), model: $("model").value.trim() };
@@ -15,28 +39,53 @@ async function ensureOrigin(baseUrl) {
   return chrome.permissions.request({ origins: [origin] });
 }
 
-$("load").onclick = async () => {
-  status("Loading models...");
+async function prepare() {
   const cfg = current();
   try {
-    if (!(await ensureOrigin(cfg.baseUrl))) return status("Permission for that host was denied.");
+    if (!(await ensureOrigin(cfg.baseUrl))) {
+      status("Permission for that host was denied.", "err");
+      return null;
+    }
   } catch (e) {
-    return status("Invalid base URL.");
+    status("Invalid base URL.", "err");
+    return null;
   }
   await chrome.storage.local.set(cfg); // background reads the key from storage
+  return cfg;
+}
+
+async function fetchModels(cfg) {
   const r = await chrome.runtime.sendMessage({ type: "listModels", override: cfg });
-  if (!r.ok) return status("Error: " + r.error);
-  $("models").replaceChildren(...r.models.map((m) => Object.assign(document.createElement("option"), { value: m })));
-  status(`${r.models.length} models loaded. Pick one in the Model field.`);
+  if (!r.ok) throw new Error(r.error);
+  fillModels(r.models);
+  await chrome.storage.local.set({ models: r.models });
+  return r.models;
+}
+
+$("load").onclick = async () => {
+  status("Loading models...");
+  const cfg = await prepare();
+  if (!cfg) return;
+  try {
+    const m = await fetchModels(cfg);
+    status(`${m.length} models loaded. Pick one in the Model field.`, "ok");
+  } catch (e) {
+    status("Error: " + e.message, "err");
+  }
+};
+
+$("test").onclick = async () => {
+  status("Testing...");
+  const cfg = await prepare();
+  if (!cfg) return;
+  try {
+    const m = await fetchModels(cfg);
+    status(`Connected. ${m.length} models available.`, "ok");
+  } catch (e) {
+    status("Connection failed: " + e.message, "err");
+  }
 };
 
 $("save").onclick = async () => {
-  const cfg = current();
-  try {
-    if (!(await ensureOrigin(cfg.baseUrl))) return status("Permission for that host was denied.");
-  } catch (e) {
-    return status("Invalid base URL.");
-  }
-  await chrome.storage.local.set(cfg);
-  status("Saved.");
+  if (await prepare()) status("Saved.", "ok");
 };

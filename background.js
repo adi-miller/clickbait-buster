@@ -44,8 +44,8 @@ async function listModels(c) {
 }
 
 async function chat(c, system, messages, onDelta) {
-  if (!c.apiKey && c.provider !== "custom") throw new Error("No API key configured. Open the extension options.");
-  if (!c.model) throw new Error("No model selected. Open the extension options.");
+  if (!c.apiKey && c.provider !== "custom") throw new Error("NOT_CONFIGURED");
+  if (!c.model) throw new Error("NOT_CONFIGURED");
   const anth = c.style === "anthropic";
   const post = (extra) => fetch(anth ? `${c.baseUrl}/messages` : `${c.baseUrl}/chat/completions`, {
     method: "POST",
@@ -152,6 +152,11 @@ function isNewsHost(u) {
   });
 }
 chrome.runtime.onMessage.addListener((msg, _sender, send) => {
+  if (msg.type === "openOptions") {
+    chrome.runtime.openOptionsPage();
+    send({ ok: true });
+    return;
+  }
   (async () => {
     const c = await getConfig();
     if (msg.type === "fetchHtml") {

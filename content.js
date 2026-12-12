@@ -212,7 +212,7 @@
       c.suggestions = r.questions;
     } catch (e) {
       c.textPromise = null;
-      c.messages = [{ role: "assistant", content: tr("errPrefix") + (e.message || e), err: true }];
+      c.messages = [errMsg(e)];
     }
     busy = false;
     goBtn.disabled = false;
@@ -329,7 +329,24 @@
 
   function renderMsgs(c) {
     msgsEl.replaceChildren();
-    for (const m of c.messages) if (!m.hidden) addBubble(m.role === "user" ? "user" : m.err ? "err" : "bot", m.content);
+    for (const m of c.messages) {
+      if (m.hidden) continue;
+      const b = addBubble(m.role === "user" ? "user" : m.err ? "err" : "bot", m.content);
+      if (m.setup) {
+        const btn = document.createElement("button");
+        btn.textContent = tr("setupBtn");
+        btn.style.cssText = "display:block;margin-top:8px;padding:5px 12px;border:0;border-radius:8px;background:#2563eb;color:#fff;font:inherit;cursor:pointer";
+        btn.onclick = () => chrome.runtime.sendMessage({ type: "openOptions" });
+        b.appendChild(btn);
+      }
+    }
+  }
+
+  function errMsg(e) {
+    const text = String(e.message || e);
+    return text === "NOT_CONFIGURED"
+      ? { role: "assistant", content: tr("setupMsg"), err: true, setup: true }
+      : { role: "assistant", content: tr("errPrefix") + text, err: true };
   }
 
   function openPanel() {
@@ -415,7 +432,7 @@
       c.messages.push({ role: "assistant", content: r.text });
     } catch (e) {
       c.textPromise = null; // allow a retry to refetch
-      c.messages.push({ role: "assistant", content: tr("errPrefix") + (e.message || e), err: true });
+      c.messages.push(errMsg(e));
     }
     busy = false;
     goBtn.disabled = false;

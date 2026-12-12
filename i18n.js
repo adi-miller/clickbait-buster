@@ -19,6 +19,8 @@ self.CB_I18N = {
     note: "Opens as a public GitHub issue from your account; you can edit it there before sending.",
     cont: "Continue to GitHub",
     cancel: "Cancel",
+    setupMsg: "Set up your AI provider and model to get started.",
+    setupBtn: "Open settings",
     errPrefix: "Error: ",
     errExtract: "Couldn't extract the full article text (it may be blocked or paywalled).",
     errLoad: "Couldn't load the article: "
@@ -42,6 +44,8 @@ self.CB_I18N = {
     note: "נפתח כ-Issue ציבורי ב-GitHub מהחשבון שלך; אפשר לערוך שם לפני השליחה.",
     cont: "המשך ל-GitHub",
     cancel: "ביטול",
+    setupMsg: "יש להגדיר ספק AI ומודל כדי להתחיל.",
+    setupBtn: "פתח הגדרות",
     errPrefix: "שגיאה: ",
     errExtract: "לא הצלחתי לחלץ את הטקסט המלא של הכתבה (ייתכן שהיא חסומה או בתשלום).",
     errLoad: "לא הצלחתי לטעון את הכתבה: "

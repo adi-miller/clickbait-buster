@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="ui.css">
+<style>
+  body { width: 300px; padding: 14px; }
+  .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .top b { font-size: 15px; }
+  #state { margin-bottom: 10px; }
+  .row { display: flex; gap: 8px; margin-top: 12px; }
+  .row button { flex: 1; }
+</style>
+<div class="top"><b>✨ Clickbait Buster</b></div>
+<div id="state"></div>
+<label id="modelWrap" hidden>Model
+  <select id="model"></select>
+</label>
+<div class="row"><button id="settings" class="primary">Settings</button></div>
+<script src="popup.js"></script>
