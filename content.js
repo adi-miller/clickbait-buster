@@ -241,8 +241,20 @@
   function placeCharm(card) {
     const r = card.el.getBoundingClientRect();
     current = { url: card.url, title: card.title, el: card.el };
-    charm.style.left = r.left + scrollX + 6 + "px";
-    charm.style.top = Math.max(r.top, 0) + scrollY + 6 + "px";
+    let left = r.left, top = Math.max(r.top, 0);
+    // Tall hero cards put the image beside the text; anchor to the text column so the charm is not on the picture.
+    const img = card.el.querySelector("img, picture, video");
+    const link = card.el.querySelector(ARTICLE_SEL);
+    if (r.height >= 300 && img && link) {
+      const ir = img.getBoundingClientRect();
+      let box = link;
+      while (box.parentElement && box.parentElement !== card.el && !box.parentElement.contains(img)) box = box.parentElement;
+      const br = box.getBoundingClientRect();
+      const apart = br.right <= ir.left + 4 || br.left >= ir.right - 4;
+      if (apart && br.width >= 120) { left = br.left; top = Math.max(br.top, 0); }
+    }
+    charm.style.left = Math.max(left, 0) + scrollX + 6 + "px";
+    charm.style.top = top + scrollY + 6 + "px";
     charm.classList.add("show");
   }
 
