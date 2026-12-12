@@ -37,8 +37,8 @@ Not supported: haaretz.com (no usable teaser cards, mostly premium).
 
 - There is no backend. The extension talks directly from your browser to the LLM provider you configure.
 - Your API key is stored only in the browser's local extension storage (`chrome.storage.local`). Removing the extension deletes it.
-- Article text is sent to your provider to generate answers. Nothing is sent anywhere else.
-- Feedback is never sent automatically. 👍/👎 opens a pre-filled GitHub issue in your own signed-in account, and you choose what to share (provider, model, article link, the model's response, your comment) and click Submit yourself.
+- Article text is sent to your provider to generate answers. Articles are fetched with your browser's cookies for that news site, so paywalled articles you subscribe to are read in full; that text also goes to your provider. Nothing is sent anywhere else.
+- Feedback is never sent automatically. 👍/👎 opens a pre-filled GitHub issue in your own signed-in account, and you choose what to share (provider, model, article link, the model's response, your comment) and click Submit yourself. If you write a comment, it is also sent to your provider to generate a short issue title.
 
 ## Download
 

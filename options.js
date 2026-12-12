@@ -62,7 +62,6 @@ async function prepare() {
     status("Invalid base URL.", "err");
     return null;
   }
-  await chrome.storage.local.set(cfg); // background reads the key from storage
   return cfg;
 }
 
@@ -70,7 +69,8 @@ async function fetchModels(cfg) {
   const r = await chrome.runtime.sendMessage({ type: "listModels", override: cfg });
   if (!r.ok) throw new Error(r.error);
   fillModels(r.models);
-  await chrome.storage.local.set({ models: r.models });
+  // Settings are saved only once the provider accepted them.
+  await chrome.storage.local.set({ ...cfg, models: r.models });
   return r.models;
 }
 
@@ -99,5 +99,8 @@ $("test").onclick = async () => {
 };
 
 $("save").onclick = async () => {
-  if (await prepare()) status("Saved.", "ok");
+  const cfg = await prepare();
+  if (!cfg) return;
+  await chrome.storage.local.set(cfg);
+  status("Saved.", "ok");
 };

@@ -115,16 +115,11 @@
   const FEEDBACK_REPO = "adi-miller/clickbait-buster";
   async function sendFeedback(good, opts) {
     if (!current) return;
-    const c = convs.get(current.url);
+    const url = current.url;
+    const c = convs.get(url);
     const last = c && [...c.messages].reverse().find((m) => m.role === "assistant" && !m.err);
-    const { model = "", provider = "" } = await chrome.storage.local.get(["model", "provider"]);
-    const lines = [`**Rating:** ${good ? "👍 helpful" : "👎 not helpful"}`];
-    if (opts.link) lines.push(`**Article:** ${current.url}`);
-    if (opts.provider) lines.push(`**Provider:** ${provider}`);
-    if (opts.model) lines.push(`**Model:** ${model}`);
-    if (opts.response && last) lines.push("", "**Model response:**", "", "> " + last.content.slice(0, 3000).replace(/\n/g, "\n> "));
-    lines.push("", "**Feedback:**", "", opts.comment || "_(none)_");
-    const u = new URL(`https://github.com/${FEEDBACK_REPO}/issues/new`);
+    const info = await chrome.runtime.sendMessage({ type: "feedbackInfo" }).catch(() => null);
+    const { model = "", provider = "" } = info || {};
     const prefix = good ? "👍" : "👎";
     let title = `${prefix} Feedback`;
     if (opts.comment) {
@@ -135,10 +130,30 @@
       ]);
       if (r && r.ok && r.title) title = `${prefix} ${r.title}`;
     }
+    const u = new URL(`https://github.com/${FEEDBACK_REPO}/issues/new`);
     u.searchParams.set("title", title);
-    u.searchParams.set("body", lines.join("\n"));
     u.searchParams.set("labels", good ? "thumbs-up" : "thumbs-down");
-    window.open(u.toString(), "_blank", "noopener");
+    // The whole URL must stay under GitHub's limit, so shrink the quoted response, then the comment, until it fits.
+    const build = (respLen, comment) => {
+      const lines = [`**Rating:** ${good ? "👍 helpful" : "👎 not helpful"}`];
+      if (opts.link) lines.push(`**Article:** ${url}`);
+      if (opts.provider) lines.push(`**Provider:** ${provider}`);
+      if (opts.model) lines.push(`**Model:** ${model}`);
+      if (opts.response && last && respLen > 0) {
+        // A code fence stops model or article text from creating mentions, links or markdown.
+        const body = last.content.slice(0, respLen).replace(/`{3,}/g, "'''");
+        lines.push("", "**Model response:**", "", "```", body, "```");
+      }
+      lines.push("", "**Feedback:**", "", comment || "_(none)_");
+      u.searchParams.set("body", lines.join("\n"));
+      return u.toString();
+    };
+    const MAX_URL = 7500;
+    let respLen = 3000, comment = opts.comment;
+    let href = build(respLen, comment);
+    while (href.length > MAX_URL && respLen > 0) href = build((respLen = respLen > 200 ? Math.floor(respLen / 2) : 0), comment);
+    while (href.length > MAX_URL && comment.length > 200) href = build(respLen, (comment = comment.slice(0, Math.floor(comment.length * 0.7))));
+    window.open(href, "_blank", "noopener");
   }
 
   let pendingGood = true;
