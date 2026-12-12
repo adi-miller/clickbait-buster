@@ -74,6 +74,28 @@ Tips:
 - `background.js`: provider calls, article fetching, streaming
 - `options.html` / `options.js`: settings page
 
+## Adding a site
+
+Each site is a small "provider" file; the site is enabled automatically by its manifest entry.
+
+1. Create `sites/<name>.js`:
+   ```js
+   (self.CBProviders = self.CBProviders || []).push({
+     name: "example",
+     hosts: ["example.com"],
+     lang: "en",                                   // UI language (see i18n.js); falls back to <html lang>
+     articleSelector: 'a[href*="/news/"]',          // links to articles
+     isArticlePage: (loc) => /\/news\//.test(loc.pathname),
+     titleSelector: "h1, h2, h3"                    // headline inside a link
+   });
+   ```
+2. In `manifest.json` add the site to `host_permissions` (`https://*.example.com/*`) and a `content_scripts` entry with `"js": ["i18n.js", "sites/<name>.js", "content.js"]`.
+3. The article-fetch allow-list is derived from `host_permissions`, so nothing else is needed.
+
+## Languages
+
+The UI follows the site's language (`lang` in the provider, else `<html lang>`), including right-to-left layout. Hebrew and English ship in `i18n.js`; add a block there for more (missing keys fall back to English). The model answers in the language of the article.
+
 ## Feedback and issues
 
 Use the in-app 👍/👎, or open an [issue](https://github.com/adi-miller/clickbait-buster/issues).

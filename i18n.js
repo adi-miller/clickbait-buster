@@ -1,0 +1,50 @@
+// UI strings. To add a language, add a block here; missing keys fall back to English.
+self.CB_I18N = {
+  en: {
+    dir: "ltr",
+    charm: "Ask about this article",
+    close: "Close",
+    placeholder: "Ask a question about the article...",
+    send: "Send",
+    helpful: "Helpful",
+    notHelpful: "Not helpful",
+    consentUp: "👍 Glad it helped",
+    consentDown: "👎 Sorry it didn't help",
+    commentPh: "What was good / what went wrong? (optional)",
+    share: "Share:",
+    optProvider: "Provider",
+    optModel: "Model",
+    optLink: "Article link",
+    optResponse: "Model response",
+    note: "Opens as a public GitHub issue from your account; you can edit it there before sending.",
+    cont: "Continue to GitHub",
+    cancel: "Cancel",
+    errPrefix: "Error: ",
+    errExtract: "Couldn't extract the full article text (it may be blocked or paywalled).",
+    errLoad: "Couldn't load the article: "
+  },
+  he: {
+    dir: "rtl",
+    charm: "שאל על הכתבה",
+    close: "סגור",
+    placeholder: "שאל שאלה על הכתבה...",
+    send: "שלח",
+    helpful: "עזר",
+    notHelpful: "לא עזר",
+    consentUp: "👍 שמחים שזה עזר",
+    consentDown: "👎 מצטערים שזה לא עזר",
+    commentPh: "מה היה טוב / מה השתבש? (לא חובה)",
+    share: "שתף:",
+    optProvider: "ספק",
+    optModel: "מודל",
+    optLink: "קישור לכתבה",
+    optResponse: "תשובת המודל",
+    note: "נפתח כ-Issue ציבורי ב-GitHub מהחשבון שלך; אפשר לערוך שם לפני השליחה.",
+    cont: "המשך ל-GitHub",
+    cancel: "ביטול",
+    errPrefix: "שגיאה: ",
+    errExtract: "לא הצלחתי לחלץ את הטקסט המלא של הכתבה (ייתכן שהיא חסומה או בתשלום).",
+    errLoad: "לא הצלחתי לטעון את הכתבה: "
+  }
+};
+self.CB_RTL = ["he", "ar", "fa", "ur"];

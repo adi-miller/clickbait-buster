@@ -1,9 +1,20 @@
 (() => {
-  const ARTICLE_SEL = 'a[href*="/article/"], a[href*="//cz.ynet.co.il/"]';
+  const hostMatches = (p) => p.hosts.some((h) => location.hostname === h || location.hostname.endsWith("." + h));
+  const provider = (self.CBProviders || []).find(hostMatches) || (self.CBProviders || [])[0];
+  if (!provider) return;
+  const ARTICLE_SEL = provider.articleSelector;
+  const TITLE_SEL = provider.titleSelector || "h1, h2, h3";
   const MAX_CHARS = 30000;
   const MIN_TEXT = 300;
   const MAX_TURNS = 12;
-  const isArticlePage = /\/article\//.test(location.pathname);
+  const isArticlePage = provider.isArticlePage(location);
+
+  // UI language follows the site: provider.lang, else <html lang>, else the script of the page title.
+  const I18N = self.CB_I18N;
+  const pageLang = (provider.lang || document.documentElement.lang || "").slice(0, 2).toLowerCase() ||
+    (/[\u0590-\u05ff]/.test(document.title) ? "he" : /[\u0600-\u06ff]/.test(document.title) ? "ar" : "en");
+  const tr = (k) => (I18N[pageLang] && I18N[pageLang][k]) || I18N.en[k];
+  const isRtl = self.CB_RTL.includes(pageLang);
 
   const convs = new Map(); // url -> { title, textPromise, messages }
 
@@ -17,7 +28,11 @@
     .charm.show { display: flex; }
     .panel { position: absolute; width: 380px; max-width: calc(100vw - 16px); display: none; flex-direction: column; overflow: hidden;
       background: #fff; color: #1f2328; border-radius: 16px; box-shadow: 0 12px 40px rgba(0,0,0,.28), 0 0 0 1px rgba(0,0,0,.06);
-      font: 14px/1.55 system-ui, "Segoe UI", Arial, sans-serif; pointer-events: auto; z-index: 3; direction: rtl; text-align: right; }
+      font: 14px/1.55 system-ui, "Segoe UI", Arial, sans-serif; pointer-events: auto; z-index: 3; }
+    .panel[dir=rtl] { direction: rtl; text-align: right; }
+    .panel[dir=ltr] { direction: ltr; text-align: left; }
+    .panel[dir=ltr] .m.user { border-bottom-right-radius: 14px; border-bottom-left-radius: 4px; }
+    .panel[dir=ltr] .m.bot { border-bottom-left-radius: 14px; border-bottom-right-radius: 4px; }
     .panel.show { display: flex; animation: pop .14s ease-out; }
     @keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
     .head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: linear-gradient(135deg,#e8353f,#b3141d); color: #fff; font-weight: 600; font-size: 13px; }
@@ -40,7 +55,7 @@
     .panel.consenting > :not(.head):not(.consent) { display: none; }
     .panel.consenting .consent { display: flex; }
     .consent .ct { font-size: 13.5px; }
-    .consent textarea { width: 100%; box-sizing: border-box; min-height: 84px; resize: vertical; padding: 8px 10px; border: 1px solid #d0d5db; border-radius: 12px; font: 13px/1.45 system-ui, "Segoe UI", Arial, sans-serif; direction: rtl; outline: none; }
+    .consent textarea { width: 100%; box-sizing: border-box; min-height: 84px; resize: vertical; padding: 8px 10px; border: 1px solid #d0d5db; border-radius: 12px; font: 13px/1.45 system-ui, "Segoe UI", Arial, sans-serif; direction: inherit; outline: none; }
     .consent textarea:focus { border-color: #d3202a; box-shadow: 0 0 0 3px rgba(211,32,42,.15); }
     .share { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
     .share > span { color: #8a8f98; font-size: 11.5px; margin-inline-end: 2px; }
@@ -54,7 +69,7 @@
     .pill { cursor: pointer; border: 1px solid #f1c4c7; color: #b3141d; background: #fff6f6; border-radius: 999px; padding: 4px 12px; font: 13px system-ui, "Segoe UI", Arial, sans-serif; transition: background .12s; }
     .pill:hover { background: #fde0e2; }
     .row { display: flex; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid #eee; }
-    input { flex: 1; min-width: 0; padding: 8px 14px; border: 1px solid #d0d5db; border-radius: 999px; font: inherit; direction: rtl; outline: none; }
+    input { flex: 1; min-width: 0; padding: 8px 14px; border: 1px solid #d0d5db; border-radius: 999px; font: inherit; direction: inherit; outline: none; }
     input:focus { border-color: #d3202a; box-shadow: 0 0 0 3px rgba(211,32,42,.15); }
     button.go { cursor: pointer; padding: 0 16px; border: 0; border-radius: 999px; background: #d3202a; color: #fff; font: inherit; font-weight: 600; }
     button.go:disabled { opacity: .5; cursor: default; }
@@ -65,22 +80,27 @@
   const root = host.attachShadow({ mode: "open" });
   root.innerHTML = `
     <style>${css}</style>
-    <div class="charm" title="שאל על הכתבה">✨</div>
-    <div class="panel">
-      <div class="head"><span class="t"></span><button class="x" title="סגור">×</button></div>
+    <div class="charm" data-t="charm" data-attr="title">✨</div>
+    <div class="panel" dir="ltr">
+      <div class="head"><span class="t"></span><button class="x" data-t="close" data-attr="title">×</button></div>
       <div class="msgs"></div>
       <div class="pills"></div>
-      <div class="fb"><button class="up" title="עזר">👍</button><button class="down" title="לא עזר">👎</button></div>
-      <div class="row"><input placeholder="שאל שאלה על הכתבה..."><button class="go">שלח</button></div>
+      <div class="fb"><button class="up" data-t="helpful" data-attr="title">👍</button><button class="down" data-t="notHelpful" data-attr="title">👎</button></div>
+      <div class="row"><input data-t="placeholder" data-attr="placeholder"><button class="go" data-t="send">x</button></div>
       <div class="consent">
         <b class="ct"></b>
-        <textarea placeholder="מה היה טוב / מה השתבש? (לא חובה)"></textarea>
-        <div class="share"><span>שתף:</span>
-          <span class="opt on" data-k="provider">ספק</span><span class="opt on" data-k="model">מודל</span><span class="opt on" data-k="link">קישור לכתבה</span><span class="opt on" data-k="response">תשובת המודל</span></div>
-        <p class="note">נפתח כ-Issue ציבורי ב-GitHub מהחשבון שלך; אפשר לערוך שם לפני השליחה.</p>
-        <div class="cbtns"><button class="ok">המשך ל-GitHub</button><button class="cancel">ביטול</button></div>
+        <textarea data-t="commentPh" data-attr="placeholder"></textarea>
+        <div class="share"><span data-t="share">x</span>
+          <span class="opt on" data-k="provider" data-t="optProvider">x</span><span class="opt on" data-k="model" data-t="optModel">x</span><span class="opt on" data-k="link" data-t="optLink">x</span><span class="opt on" data-k="response" data-t="optResponse">x</span></div>
+        <p class="note" data-t="note">x</p>
+        <div class="cbtns"><button class="ok" data-t="cont">x</button><button class="cancel" data-t="cancel">x</button></div>
       </div>
     </div>`;
+  root.querySelector(".panel").setAttribute("dir", isRtl ? "rtl" : "ltr");
+  root.querySelectorAll("[data-t]").forEach((el) => {
+    const v = tr(el.dataset.t);
+    if (el.dataset.attr) el.setAttribute(el.dataset.attr, v); else el.textContent = v;
+  });
   document.documentElement.appendChild(host);
 
   const charm = root.querySelector(".charm");
@@ -115,7 +135,7 @@
   function setConsent(on) { panel.classList.toggle("consenting", on); }
   async function askConsent(good) {
     pendingGood = good;
-    consentEl.querySelector(".ct").textContent = good ? "👍 שמחים שזה עזר" : "👎 מצטערים שזה לא עזר";
+    consentEl.querySelector(".ct").textContent = tr(good ? "consentUp" : "consentDown");
     consentEl.querySelector("textarea").value = "";
     consentEl.querySelectorAll(".opt").forEach((o) => o.classList.add("on"));
     setConsent(true);
@@ -181,7 +201,7 @@
   async function summarize(c, url) {
     busy = true;
     goBtn.disabled = true;
-    c.messages = [{ role: "user", content: "סכם את הכתבה", hidden: true }];
+    c.messages = [{ role: "user", content: "Summarize the article", hidden: true }];
     renderMsgs(c);
     addBubble("bot wait", "•••");
     try {
@@ -192,7 +212,7 @@
       c.suggestions = r.questions;
     } catch (e) {
       c.textPromise = null;
-      c.messages = [{ role: "assistant", content: "שגיאה: " + (e.message || e), err: true }];
+      c.messages = [{ role: "assistant", content: tr("errPrefix") + (e.message || e), err: true }];
     }
     busy = false;
     goBtn.disabled = false;
@@ -215,9 +235,9 @@
     return u.origin + u.pathname;
   };
 
-  // Prefer the real title element; labels like "בלעדי" are separate nodes that textContent would glue to the title.
+  // Prefer the real title element; labels (e.g. "Exclusive") are separate nodes that textContent would glue to the title.
   function headlineOf(a) {
-    const t = a.querySelector("h1, h2, h3, .slotTitle, .title");
+    const t = a.querySelector(TITLE_SEL);
     const raw = t ? t.textContent : (a.innerText || a.textContent || "");
     return raw.replace(/\s+/g, " ").trim();
   }
@@ -359,14 +379,14 @@
     const h1 = doc.querySelector("h1");
     let text = textFromLd(doc);
     if (text.length < MIN_TEXT) text = textFromDom(doc);
-    if (text.length < MIN_TEXT) throw new Error("לא הצלחתי לחלץ את הטקסט המלא של הכתבה (ייתכן שהיא חסומה או בתשלום).");
+    if (text.length < MIN_TEXT) throw new Error(tr("errExtract"));
     return { title: (h1 && h1.textContent.trim()) || fallbackTitle, text: text.slice(0, MAX_CHARS) };
   }
 
   async function loadArticle(url, fallbackTitle) {
     if (isArticlePage && url === normUrl(location.href)) return extract(document, fallbackTitle);
     const r = await chrome.runtime.sendMessage({ type: "fetchHtml", url });
-    if (!r || !r.ok) throw new Error("לא הצלחתי לטעון את הכתבה: " + ((r && r.error) || "no response"));
+    if (!r || !r.ok) throw new Error(tr("errLoad") + ((r && r.error) || "no response"));
     return extract(new DOMParser().parseFromString(r.html, "text/html"), fallbackTitle);
   }
 
@@ -395,7 +415,7 @@
       c.messages.push({ role: "assistant", content: r.text });
     } catch (e) {
       c.textPromise = null; // allow a retry to refetch
-      c.messages.push({ role: "assistant", content: "שגיאה: " + (e.message || e), err: true });
+      c.messages.push({ role: "assistant", content: tr("errPrefix") + (e.message || e), err: true });
     }
     busy = false;
     goBtn.disabled = false;

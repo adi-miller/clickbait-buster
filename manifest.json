@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Clickbait Buster",
-  "version": "0.1.5",
+  "version": "0.2.0",
   "description": "Ask questions about news articles and get quick, no-bait summaries, using your own LLM provider.",
   "permissions": ["storage"],
   "host_permissions": [
@@ -18,7 +18,12 @@
   "content_scripts": [
     {
       "matches": ["https://www.ynet.co.il/*"],
-      "js": ["content.js"],
+      "js": ["i18n.js", "sites/ynet.js", "content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.calcalist.co.il/*"],
+      "js": ["i18n.js", "sites/calcalist.js", "content.js"],
       "run_at": "document_idle"
     }
   ]

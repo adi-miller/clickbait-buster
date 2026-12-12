@@ -141,12 +141,22 @@ chrome.runtime.onConnect.addListener((port) => {
     }
   });
 });
+// Hostnames of supported news sites = manifest host_permissions minus the LLM API hosts.
+const API_HOSTS = ["api.openai.com", "api.anthropic.com"];
+function isNewsHost(u) {
+  if (u.protocol !== "https:") return false;
+  return chrome.runtime.getManifest().host_permissions.some((pat) => {
+    const m = pat.match(/^https:\/\/(\*\.)?([^\/*]+)\/\*$/);
+    if (!m || API_HOSTS.includes(m[2])) return false;
+    return m[1] ? u.hostname.endsWith("." + m[2]) : u.hostname === m[2];
+  });
+}
 chrome.runtime.onMessage.addListener((msg, _sender, send) => {
   (async () => {
     const c = await getConfig();
     if (msg.type === "fetchHtml") {
       const u = new URL(msg.url);
-      if (!/(^|\.)(ynet|calcalist)\.co\.il$/.test(u.hostname)) throw new Error("Blocked host");
+      if (!isNewsHost(u)) throw new Error("Blocked host");
       const res = await fetch(u.href, { credentials: "omit" });
       if (!res.ok) throw new Error(`Article fetch failed (${res.status})`);
       return { ok: true, html: await res.text() };
