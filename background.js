@@ -40,10 +40,6 @@ async function listModels(c) {
     const j = await checkOk(await fetch(`${root}/openai/deployments?api-version=2023-03-15-preview`, { headers: headers(c) }));
     return j.data.map((d) => d.id).sort();
   }
-  if (c.provider === "github") {
-    const j = await checkOk(await fetch("https://models.github.ai/catalog/models", { headers: headers(c) }));
-    return (Array.isArray(j) ? j : j.data || []).map((m) => m.id).sort();
-  }
   const j = await checkOk(await fetch(`${c.baseUrl}/models`, { headers: headers(c) }));
   return (j.data || j.models || []).map((m) => m.id || m.name).sort();
 }
