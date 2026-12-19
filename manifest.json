@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Clickbait Buster",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "minimum_chrome_version": "116",
   "description": "Ask questions about news articles and get quick, no-bait summaries, using your own LLM provider.",
   "permissions": ["storage"],

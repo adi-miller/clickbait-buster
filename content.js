@@ -44,6 +44,7 @@
     .m { padding: 8px 12px; border-radius: 14px; white-space: pre-wrap; max-width: 94%; }
     .m.user { background: #d3202a; color: #fff; align-self: flex-start; border-bottom-right-radius: 4px; }
     .m.bot { background: #f3f4f6; align-self: flex-end; border-bottom-left-radius: 4px; }
+    .m.bot :is(ul, ol) { margin: 0; padding-inline-start: 1.75em; }
     .m.err { background: #fdeaea; color: #b00; align-self: stretch; max-width: 100%; }
     .m.wait { color: #999; letter-spacing: 3px; }
     .pills { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 14px 10px; }
@@ -219,9 +220,8 @@
       if (!bubble) {
         const w = msgsEl.querySelector(".wait");
         if (w) w.remove();
-        bubble = addBubble("bot", "");
-      }
-      bubble.textContent = text;
+        bubble = addBubble("bot", text);
+      } else renderAnswer(bubble, text);
       msgsEl.scrollTop = msgsEl.scrollHeight;
     };
     const r = await stream(msg, onDelta);
@@ -356,12 +356,51 @@
     return convs.get(url);
   }
 
+  // Only create known formatting elements; model output is never parsed as HTML.
+  function appendInline(parent, text) {
+    const tokens = /`([^`]+)`|(?<!\*)(\*{1,2})(?!\s)([^*]+)(?<!\s)\2(?!\*)/g;
+    let start = 0;
+    for (const match of text.matchAll(tokens)) {
+      const [token, code, marker, value] = match;
+      const el = document.createElement(code ? "code" : marker === "**" ? "strong" : "em");
+      el.textContent = code || value;
+      parent.append(text.slice(start, match.index), el);
+      start = match.index + token.length;
+    }
+    parent.append(text.slice(start));
+  }
+
+  function renderAnswer(bubble, text) {
+    const body = document.createDocumentFragment();
+    let list = null;
+    // Keep line breaks in prose for pre-wrap; list items supply their own breaks.
+    for (const line of text.split(/(?<=\n)/)) {
+      const item = line.match(/^ {0,3}(?:[-+*]|(\d{1,9})[.)])[ \t]+(.+)/);
+      if (!item) {
+        list = null;
+        appendInline(body, line);
+        continue;
+      }
+      const tag = item[1] ? "ol" : "ul";
+      if (list?.localName !== tag) {
+        list = document.createElement(tag);
+        if (item[1]) list.start = Number(item[1]);
+        body.append(list);
+      }
+      const li = document.createElement("li");
+      appendInline(li, item[2]);
+      list.append(li);
+    }
+    bubble.replaceChildren(body);
+  }
+
   function addBubble(cls, text) {
     const d = document.createElement("div");
     d.className = "m " + cls;
     // Explicit direction: "auto" flips mid-stream when the first characters are neutral (digits, quotes).
     d.setAttribute("dir", isRtl ? "rtl" : "ltr");
-    d.textContent = text;
+    if (cls === "bot") renderAnswer(d, text);
+    else d.textContent = text;
     msgsEl.append(d);
     msgsEl.scrollTop = msgsEl.scrollHeight;
     return d;

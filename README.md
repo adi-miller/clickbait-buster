@@ -92,6 +92,8 @@ Tips:
 3. Read the summary, tap a suggested question, or type your own.
 4. Use 👍/👎 to send feedback.
 
+Summaries and follow-up answers support basic Markdown: `**bold**`, `*italics*`, inline code, and bulleted or numbered lists. HTML is shown as plain text.
+
 ## Files
 
 - `manifest.json`: extension manifest (Manifest V3)
