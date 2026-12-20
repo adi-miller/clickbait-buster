@@ -142,6 +142,7 @@ chrome.runtime.onConnect.addListener((port) => {
           content:
             "Write the reply in this exact shape.\n" +
             "Part 1: if the headline is a question or clickbait (teases a name, an answer, 'the response of X to Y', 'you won't believe who'), open with one short sassy sentence that straight-up answers or reveals it, with no label like 'spoiler' (e.g. headline 'You won't believe who's next' -> 'John's next.'). Then a quick 2-3 sentence summary. If the headline is already direct, give only the 2-3 sentence summary. No preamble.\n" +
+            "Finish each thought, especially in the last sentence. When paraphrasing, preserve the speaker's meaning and make implied references clear (e.g. say what someone will monitor). If the article doesn't make that clear, rephrase without guessing.\n" +
             "Part 2: a line containing only ### and then a JSON array of 0 to 3 very short follow-up questions (2-5 words, reusing the headline's wording).\n" +
             "RULES for Part 2, apply them AFTER you have finished writing Part 1:\n" +
             "1. Offer 2-3 questions a curious reader would ask next, each answerable from the article text with a specific fact.\n" +
