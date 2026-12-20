@@ -6,7 +6,7 @@ A Chrome / Edge extension that answers questions about news articles using **you
 
 Hover over an article teaser on a supported news site and a ✨ charm appears next to the headline. Click it to open a small chat popup that:
 
-- reads the full article and gives a short, no-nonsense summary that answers the headline's question straight away
+- reads the full article and gives a short, no-nonsense summary that answers the headline's question up front, even when it's implied (e.g. "Which series?")
 - suggests up to 3 follow-up questions the article can actually answer
 - lets you ask your own follow-up questions
 - lets you rate the answer 👍/👎 and optionally send feedback as a GitHub issue
